@@ -48,7 +48,12 @@ test("observing a lost OpenCode reply reads the original session without sending
   const server = createServer((req, res) => {
     requests.push([req.method, req.url]);
     const data = req.url.endsWith("/context")
-      ? [{ type: "assistant", content: [{ type: "text", text: '{"value":"complete"}' }] }]
+      ? [
+          { type: "assistant", finish: "tool-calls", content: [{ type: "text", text: "Checking the file" }] },
+          { type: "assistant", finish: "stop", content: [{ type: "text", text: '{"value":"complete"}' }] },
+          { type: "synthetic", text: "You are in Plan mode" },
+          { type: "assistant", finish: "stop", content: [{ type: "text", text: "Ready to plan" }] },
+        ]
       : { id: "original", outcome: terminal ? "succeeded" : undefined };
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ data }));

@@ -13,12 +13,15 @@ export async function observeSession(client: ReturnType<typeof OpenCode.make>, s
   const info = await client.session.get({ sessionID: session }, { signal });
   if (!info.outcome) return { phase: "running", session };
   const messages = await client.session.context({ sessionID: session }, { signal });
-  const answer = messages.filter(m => m.type === "assistant").at(-1);
+  const replies = messages.filter(m => m.type === "assistant");
   if (info.outcome !== "succeeded") {
-    const detail = answer?.error;
+    const detail = replies.at(-1)?.error;
     const error = detail ? `${detail.type}: ${detail.message}` : "OpenCode session " + info.outcome;
     return { phase: "failed", session, error: error.slice(0, 2000) };
   }
+  // Scaffold sends one prompt per session. OpenCode can append another turn
+  // for a synthetic mode update after the model finishes answering that prompt.
+  const answer = replies.find(reply => reply.finish === "stop") ?? replies.at(-1);
   const text = answer?.content.filter(p => p.type === "text").map(p => p.text).join("");
   try {
     const wrapped: unknown = JSON.parse(text ?? "");

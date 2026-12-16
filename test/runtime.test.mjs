@@ -88,7 +88,13 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     const configs = {};
     for (const target of ["local", "second"]) {
       configs[target] = join(dir, target + ".json");
-      await writeFile(configs[target], JSON.stringify({ target, state: join(dir, target), repositories: { example: repo }, harnesses: native ? [native] : [] }));
+      const config = { target, state: join(dir, target), repositories: { example: repo }, harnesses: native ? [native] : [] };
+      if (native === "opencode" && process.env.SCAFFOLD_TEST_OPENCODE_MODEL) {
+        const model = /^([^/]+)\/(.+)$/.exec(process.env.SCAFFOLD_TEST_OPENCODE_MODEL);
+        assert.ok(model, "SCAFFOLD_TEST_OPENCODE_MODEL must be provider/model");
+        config.opencodeModel = { providerID: model[1], id: model[2] };
+      }
+      await writeFile(configs[target], JSON.stringify(config));
     }
     const built = await command("build", source, bundle);
     let server = start("temporal", serverArgs);
@@ -103,7 +109,12 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
       const entries = await readdir(join(dir, "local")).catch(() => []);
       if (entries.length) {
         const observation = await readFile(join(dir, "local", entries[0], "result.json"), "utf8").catch(() => "");
-        if (observation) { first = entries[0]; break; }
+        if (observation) {
+          const result = JSON.parse(observation);
+          assert.equal(result.phase, "done", result.error);
+          first = entries[0];
+          break;
+        }
       }
       await delay(500);
     }
