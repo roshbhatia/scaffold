@@ -1,0 +1,23 @@
+test/activities.test.mjs
+  s_58a95a8abf8598::t_b480e4df31a8a7 51-56
+test/runtime.test.mjs
+  s_58a95a8abf8598::t_8cba4692d64c43 91-97,112-117
+src/opencode.ts
+  s_58a95a8abf8598::t_b3ae04f177985f 16,18,22-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b1dcfb84323053f065c5f7b484506bf2fa9985da",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
