@@ -23,7 +23,12 @@ export interface ExecResult {
   stderr: string;
 }
 export type Phase = "sending" | "running" | "unknown" | "failed" | "done";
+export const receipt = z.object({ id: z.string(), status: z.enum(["queued", "picked-up"]) });
+export type Receipt = z.infer<typeof receipt>;
 export interface Step {
+  guidance?: Receipt[];
+  kind?: Operation["kind"];
+  harness?: Harness;
   id: string;
   attempt: number;
   target: string;
@@ -34,6 +39,7 @@ export interface Step {
   error?: string;
 }
 export interface Observation {
+  guidance?: Receipt[];
   phase: Phase;
   result?: unknown;
   session?: string;
@@ -47,7 +53,9 @@ export interface Request {
   target: string;
   operation: Operation;
 }
+export type Attempt = Omit<Request, "operation">;
 export interface Activities {
+  guide(attempt: Attempt, text: string): Promise<Receipt>;
   launch(request: Request): Promise<string>;
   observe(request: Request): Promise<Observation>;
 }

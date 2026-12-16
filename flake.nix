@@ -1,22 +1,41 @@
 {
-  description = "Development tools for durable agent workflows";
+  description = "Durable agent workflows";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/4533d9293756b63904b7238acb84ac8fe4c8c2c4";
 
-  outputs = { nixpkgs, ... }:
+  outputs = { self, nixpkgs, ... }:
     let
       systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
+      each = nixpkgs.lib.genAttrs systems;
     in {
-      checks = nixpkgs.lib.genAttrs systems (system: {
+      packages = each (system: let pkgs = nixpkgs.legacyPackages.${system}; in {
+        default = pkgs.buildNpmPackage {
+          pname = "scaffold";
+          version = (builtins.fromJSON (builtins.readFile ./package.json)).version;
+          src = ./.;
+          nodejs = pkgs.nodejs_22;
+          npmDeps = pkgs.importNpmLock { npmRoot = ./.; };
+          npmConfigHook = pkgs.importNpmLock.npmConfigHook;
+          nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+          installPhase = ''
+            runHook preInstall
+            mkdir -p "$out/lib/scaffold" "$out/bin"
+            cp -r dist examples node_modules "$out/lib/scaffold/"
+            cp ${./package.json} "$out/lib/scaffold/package.json"
+            cp ${./package-lock.json} "$out/lib/scaffold/package-lock.json"
+            makeBinaryWrapper ${pkgs.nodejs_22}/bin/node "$out/bin/scaffold" \
+              --add-flags "$out/lib/scaffold/dist/cli.js" \
+              --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.temporal-cli ]}
+            runHook postInstall
+          '';
+          meta.mainProgram = "scaffold";
+        };
+      });
+      checks = each (system: {
         model = nixpkgs.legacyPackages.${system}.callPackage ./verification/check.nix {};
       });
-
-      devShells = nixpkgs.lib.genAttrs systems (system:
-        let pkgs = nixpkgs.legacyPackages.${system};
-        in {
-          default = pkgs.mkShell {
-            packages = [ pkgs.nodejs_22 pkgs.temporal-cli pkgs.tlaplus ];
-          };
-        });
+      devShells = each (system: let pkgs = nixpkgs.legacyPackages.${system}; in {
+        default = pkgs.mkShell { packages = [ pkgs.nodejs_22 pkgs.temporal-cli pkgs.tlaplus ]; };
+      });
     };
 }

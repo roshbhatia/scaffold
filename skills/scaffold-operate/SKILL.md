@@ -3,7 +3,9 @@ name: scaffold-operate
 description: Submit, inspect, retry, and replay a scaffold workflow, or start a compatible local or Namespace worker.
 ---
 
-Resolve the Temporal address and namespace, bundle, target configuration and input. Start a worker with the exact bundle on each selected target. An existing Namespace box can receive the bundle and runtime through `devbox-worker`. Retain its detached execution reference for provider logs.
+For a local run, use `scaffold start EXAMPLE` or `scaffold start WORKFLOW.ts`. Run `scaffold` for the terminal dashboard or `scaffold list --json` for run IDs. From a checkout, use `nix run . --` followed by the same arguments. Select an agent step in the dashboard to talk to it or send guidance to its running attempt. Guidance receipts appear in Temporal. Native conversations and command logs use the worker’s local state.
+
+For manually placed workers, resolve the Temporal address and namespace, bundle, target configuration and input. Start a worker with the exact bundle on each selected target. An existing Namespace box can receive the bundle and runtime through `devbox-worker`. Retain its detached execution reference for provider logs.
 
 Submit with `node dist/cli.js run BUNDLE.json --input INPUT.json --target TARGET`. Add `--targets` for step overrides. Record the Workflow ID and Run ID. Use `inspect ID --run RUN_ID` to see the step, target, phase, attempt and execution or session reference.
 

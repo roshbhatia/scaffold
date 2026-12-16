@@ -3,6 +3,7 @@ import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { invoke, UnknownSubmission } from "./agents.js";
+import { pickUpGuidance } from "./guidance.js";
 import { operation } from "./protocol.js";
 import { save, type Config } from "./storage.js";
 
@@ -21,7 +22,8 @@ async function main() {
   if (stdout.trim() !== op.workspace.revision) throw Error("Checkout revision mismatch");
   if (op.kind === "agent") {
     process.chdir(cwd);
-    const output = await invoke(op, config, cwd, signal, id => save(join(dir, "session.json"), id));
+    const output = await invoke(op, config, cwd, signal, id => save(join(dir, "session.json"), id),
+      messages => save(join(dir, "conversation.json"), messages), () => pickUpGuidance(dir));
     if (Buffer.byteLength(JSON.stringify(output)) > 256 * 1024) throw Error("Agent output exceeds 256 KiB");
     return { phase: "done", ...output };
   }

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import { z } from "zod";
-import { harness, name, type Request } from "./protocol.js";
+import { harness, name, type Attempt } from "./protocol.js";
 
 const absolute = z.string().refine(isAbsolute, "Expected an absolute target-local path");
 const configSchema = z.object({
@@ -20,10 +20,10 @@ export type Config = z.infer<typeof configSchema>;
 export async function loadConfig(path: string) {
   return configSchema.parse(JSON.parse(await readFile(path, "utf8")));
 }
-export function attemptKey(r: Request) {
+export function attemptKey(r: Attempt) {
   return createHash("sha256").update(JSON.stringify([r.ns, r.run, r.id, r.attempt, r.target])).digest("hex");
 }
-export function directory(config: Config, request: Request) {
+export function directory(config: Config, request: Attempt) {
   return resolve(config.state, attemptKey(request));
 }
 export async function save(path: string, value: unknown) {

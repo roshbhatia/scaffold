@@ -1,25 +1,33 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { pipeline } from "node:stream/promises";
+import { join } from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { Client, Connection } from "@temporalio/client";
+import { Client } from "@temporalio/client";
 import { historyToJSON } from "@temporalio/common/proto-utils";
-import { NativeConnection, Worker } from "@temporalio/worker";
+import { DefaultLogger, NativeConnection, Runtime, Worker } from "@temporalio/worker";
 import { z } from "zod";
 import { prepare, loadBundle } from "./bundle.js";
 import { startDevboxWorker } from "./devbox.js";
 import { connectionOptions } from "./connection.js";
-import { activities } from "./activities.js";
+import { attemptDirectory, connect, createWorker, examples, startDetached, startLocal } from "./local.js";
+import { guideStep, inspectRun, listRuns, startRun } from "./runs.js";
+import { dashboard } from "./dashboard.js";
+import { talk } from "./conversation.js";
 import { loadConfig } from "./storage.js";
-import { name, queue, type Invocation } from "./protocol.js";
+import { name } from "./protocol.js";
 
 const opts = {
   help: { type: "boolean", short: "h" },
   directory: { type: "string" }, config: { type: "string" }, input: { type: "string" }, target: { type: "string" },
+  detach: { type: "boolean" }, repo: { type: "string" }, provider: { type: "string" }, model: { type: "string" },
+  status: { type: "string" }, limit: { type: "string" }, json: { type: "boolean" },
   targets: { type: "string" }, id: { type: "string" }, run: { type: "string" },
 } as const;
 const { values, positionals } = parseArgs({ options: opts, allowPositionals: true });
-const [action, file, extra, generation] = positionals;
+const [action = process.stdin.isTTY && process.stdout.isTTY ? "tui" : "help", file, extra, generation] = positionals;
 function needed(value: string | undefined, label: string) {
   if (!value) throw Error("Missing " + label);
   return value;
@@ -30,6 +38,18 @@ function print(value: unknown) {
 async function main() {
   if (values.help || action === "help" || !action) {
     console.log([
+      "scaffold                          Open the run dashboard",
+      "scaffold start [EXAMPLE|WORKFLOW.ts] [--repo PATH] [--input FILE] [--config FILE] [--detach]",
+      "scaffold examples                 List bundled workflows",
+      "scaffold list [--status RUNNING] [--limit N] [--json]",
+      "scaffold tui [--config FILE]      Browse runs and act on a step",
+      "scaffold talk ID STEP [--config FILE] [--run RUN_ID]",
+      "scaffold guide ID STEP MESSAGE       Steer an active agent attempt",
+      "scaffold guidance ID STEP            Check pickup of instructions",
+      "scaffold logs ID STEP [stdout|stderr] [--config FILE] [--run RUN_ID]",
+      "scaffold cancel ID [--run RUN_ID] Request workflow cancellation",
+      "",
+      "Worker and bundle commands",
       "scaffold build WORKFLOW.ts BUNDLE.json",
       "scaffold worker BUNDLE.json --config TARGET.json",
       "scaffold devbox-worker BOX BUNDLE.json --config TARGET.json --directory REMOTE_DIR",
@@ -41,7 +61,16 @@ async function main() {
     ].join("\n"));
     return;
   }
-  needed(file, "workflow, bundle or ID");
+  if (action === "start") Runtime.install({ logger: new DefaultLogger("WARN") });
+  if (action === "start" && values.detach) {
+    const args = [file ?? "check-commit"];
+    for (const option of ["repo", "provider", "model", "config", "input", "targets"] as const) {
+      if (values[option] !== undefined) args.push("--" + option, values[option]);
+    }
+    return print(await startDetached(args));
+  }
+  if (action === "examples") { console.log(examples.join("\n")); return; }
+  if (!["list", "tui", "start"].includes(action)) needed(file, "workflow, bundle or ID");
   if (action === "build") return print(await prepare(file, needed(extra, "bundle destination")));
   if (action === "devbox-worker") return print(await startDevboxWorker(file, needed(extra, "bundle"), needed(values.config, "--config"), needed(values.directory, "--directory")));
   if (action === "replay") {
@@ -52,16 +81,12 @@ async function main() {
   }
 
   const namespace = process.env.TEMPORAL_NAMESPACE ?? "default";
-  const endpoint = await connectionOptions();
   if (action === "worker") {
     const config = await loadConfig(needed(values.config, "--config"));
     const bundle = await loadBundle(file);
-    const connection = await NativeConnection.connect(endpoint);
+    const connection = await NativeConnection.connect(await connectionOptions());
     try {
-      const worker = await Worker.create({ connection, namespace,
-        taskQueue: queue(bundle.digest, config.target),
-        workflowBundle: { code: bundle.code }, activities: activities(config),
-      });
+      const worker = await createWorker(bundle, config, connection);
       await worker.run();
     } finally {
       await connection.close();
@@ -69,32 +94,40 @@ async function main() {
     return;
   }
 
-  const connection = await Connection.connect(endpoint);
+  const connection = await connect(action === "start" || action === "tui");
   try {
     const client = new Client({ connection, namespace });
+    if (action === "tui") return await dashboard(client, values.config);
+    if (action === "start") return print(await startLocal(client, file ?? "check-commit", values));
+    if (action === "list") {
+      const runs = await listRuns(client, values.status, Number(values.limit ?? 50));
+      if (values.json || !process.stdout.isTTY) return print(runs);
+      console.table(runs.map(({ status, title, workflowId, started }) => ({ status, title, workflowId, started })));
+      return;
+    }
     if (action === "run") {
       const bundle = await loadBundle(file);
       const input = JSON.parse(await readFile(needed(values.input, "--input"), "utf8"));
-      z.fromJSONSchema(bundle.schema).parse(input);
-      const target = name.parse(needed(values.target, "--target"));
-      const targets = [target, ...(values.targets?.split(",").map(t => name.parse(t)) ?? [])];
-      const invocation: Invocation = { input, target, targets, digest: bundle.digest };
-      const handle = await client.workflow.start("execute", {
-        workflowId: values.id ?? randomUUID(), workflowIdReusePolicy: "REJECT_DUPLICATE",
-        taskQueue: queue(bundle.digest, target), args: [invocation], memo: { "codemode.inspect": 1 },
-      });
-      return print({ workflowId: handle.workflowId, runId: handle.firstExecutionRunId, digest: bundle.digest });
+      return print(await startRun(client, bundle, input, needed(values.target, "--target"), values.targets?.split(",") ?? [], values.id ?? randomUUID()));
     }
     const handle = client.workflow.getHandle(file, values.run);
-    if (action === "inspect") {
-      const description = await handle.describe();
-      const memo = description.memo ?? {};
-      const steps = memo["codemode.inspect"] === 1
-        ? Object.entries(memo).filter(([key]) => key.startsWith("codemode.step."))
-            .map(([, value]) => z.object({ index: z.number(), step: z.record(z.string(), z.unknown()) }).parse(value))
-            .sort((a, b) => a.index - b.index).map(record => record.step)
-        : await handle.query("inspect");
-      return print({ workflowId: file, runId: description.runId, status: description.status.name, steps });
+    if (action === "inspect") return print(await inspectRun(handle));
+    if (action === "cancel") { await handle.cancel(); return print({ cancellationRequested: true }); }
+    if (["talk", "logs", "guide", "guidance"].includes(action)) {
+      const run = await inspectRun(handle);
+      const stepId = needed(extra, "step ID");
+      const step = run.steps.find(s => s.id === stepId);
+      if (!step) throw Error("No recorded step " + extra + " in " + file);
+      if (action === "talk") return await talk(file, step, values.config);
+      if (action === "guidance") return print(step.guidance ?? []);
+      if (action === "guide") {
+        if (run.status !== "RUNNING" || step.phase !== "running") throw Error("Select a running agent attempt.");
+        return print(await guideStep(handle, step, needed(generation, "quoted guidance text")));
+      }
+      const dir = await attemptDirectory(file, step, values.config);
+      const stream = z.enum(["stdout", "stderr"]).parse(generation ?? "stdout");
+      await pipeline(createReadStream(join(dir, stream)), process.stdout, { end: false });
+      return;
     }
     if (action === "result") return print(await handle.result());
     if (action === "retry") {

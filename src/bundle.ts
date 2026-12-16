@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { bundleWorkflowCode } from "@temporalio/worker";
+import { bundleWorkflowCode, DefaultLogger } from "@temporalio/worker";
 import { z } from "zod";
 import { name } from "./protocol.js";
 import { save } from "./storage.js";
@@ -21,10 +21,11 @@ async function lock() {
   return hash(await readFile(new URL("../package-lock.json", import.meta.url)));
 }
 export async function prepare(source: string, destination: string) {
-  const root = fileURLToPath(new URL("../.scaffold", import.meta.url));
+  const root = resolve(process.env.SCAFFOLD_HOME ?? ".scaffold");
   await mkdir(root, { recursive: true });
   const tmp = await mkdtemp(join(root, "bundle-"));
   try {
+    await symlink(fileURLToPath(new URL("../node_modules", import.meta.url)), join(tmp, "node_modules"), "dir");
     const definition = join(tmp, "definition.cjs");
     const sdk = fileURLToPath(new URL("./sdk.js", import.meta.url));
     await build({
@@ -37,7 +38,7 @@ export async function prepare(source: string, destination: string) {
     const schema = z.toJSONSchema(spec.inputSchema);
     const entry = join(tmp, "entry.cjs");
     await writeFile(entry, 'exports.execute = require("./definition.cjs").default.execute;\n');
-    const { code } = await bundleWorkflowCode({ workflowsPath: entry });
+    const { code } = await bundleWorkflowCode({ workflowsPath: entry, logger: new DefaultLogger("WARN") });
     const data = archive.parse({ code, title, schema, lock: await lock() });
     await mkdir(dirname(resolve(destination)), { recursive: true });
     await save(destination, data);

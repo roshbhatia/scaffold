@@ -22,11 +22,11 @@ export class AskModel extends Model {
     const required = choice && "tool" in choice ? choice.tool.name : undefined;
     const tools = (options?.toolSpecs ?? []).filter(spec => !required || spec.name === required);
     if (!tools.length) throw Error("The Scaffold Strands agent requires a tool for its structured result");
-    const args = ["--quiet", "--json"];
+    const args = ["--quiet", "--schema", "tool:string,input:object"];
     if (this.provider) args.push("--provider", this.provider);
     if (this.config.modelId) args.push("--model", this.config.modelId);
     args.push("--", [
-      "Answer the original user request. The messages include the results of earlier tool calls.",
+      "Answer the latest user request. Use earlier turns as context. The messages include the results of earlier tool calls.",
       'If those results contain the answer, pick strands_structured_output immediately with input {"value": your answer}.',
       "Only request a repository tool if more information is necessary.",
       'Return exactly {"tool":"name","input":{...}}.',

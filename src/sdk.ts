@@ -1,11 +1,11 @@
 import { z } from "zod";
 import {
-  ApplicationFailure, condition, defineQuery, defineSignal, proxyActivities,
+  ApplicationFailure, condition, defineQuery, defineSignal, defineUpdate, proxyActivities,
   setHandler, sleep, workflowInfo, isCancellation, upsertMemo,
 } from "@temporalio/workflow";
 import {
   agentSpec, execSpec, name, queue, type Activities, type ExecResult, type Harness,
-  type Invocation, type Observation, type Operation, type Request, type Step, type Workspace,
+  type Receipt, type Invocation, type Observation, type Operation, type Request, type Step, type Workspace,
 } from "./protocol.js";
 
 export { z };
@@ -23,6 +23,7 @@ export interface Run {
   agent<S extends z.ZodType>(id: string, options: AgentOptions<S>): Promise<z.output<S>>;
 }
 const inspect = defineQuery<Step[]>("inspect");
+const guide = defineUpdate<Receipt, [string, number, string]>("guide");
 const retry = defineSignal<[string, number]>("retry");
 
 export function workflow<I extends z.ZodType, R>(
@@ -35,6 +36,15 @@ export function workflow<I extends z.ZodType, R>(
       const steps = new Map<string, Step>();
       const requested = new Set<string>();
       setHandler(inspect, () => [...steps.values()]);
+      setHandler(guide, async (id, attempt, text) => {
+        const step = steps.get(id);
+        if (step?.kind !== "agent" || step.phase !== "running" || step.attempt !== attempt)
+          throw ApplicationFailure.nonRetryable("Select a running agent attempt.");
+        const worker = proxyActivities<Activities>({ taskQueue: queue(invocation.digest, step.target),
+          scheduleToCloseTimeout: "15 seconds", retry: { maximumAttempts: 1 } });
+        const info = workflowInfo();
+        return worker.guide({ ns: info.namespace, run: info.runId, id, target: step.target, attempt }, text);
+      });
       setHandler(retry, (id, attempt) => {
         const step = steps.get(id);
         if (step?.phase === "failed" && step.attempt === attempt) requested.add(id);
@@ -47,7 +57,8 @@ export function workflow<I extends z.ZodType, R>(
         if (steps.has(id) || !invocation.targets.includes(target)) {
           throw ApplicationFailure.nonRetryable(`Duplicate step or unconfigured target: ${id} on ${target}`);
         }
-        const step: Step = { id, target, workspace: op.workspace, attempt: 1, phase: "sending" };
+        const step: Step = { id, target, workspace: op.workspace, attempt: 1, phase: "sending", kind: op.kind };
+        if (op.kind === "agent") step.harness = op.harness;
         const index = steps.size;
         steps.set(id, step);
         let published = "";
@@ -87,6 +98,7 @@ export function workflow<I extends z.ZodType, R>(
               observed = { phase: "unknown" };
             }
             step.phase = observed.phase;
+            if (observed.guidance) step.guidance = observed.guidance;
             if (observed.session) step.session = observed.session;
             if (observed.phase === "done") {
               try {
@@ -112,6 +124,7 @@ export function workflow<I extends z.ZodType, R>(
           requested.delete(id);
           step.attempt++;
           step.phase = "sending";
+          delete step.guidance;
           delete step.error;
           delete step.execution;
           delete step.session;

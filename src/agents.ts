@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
+import type { MessageData } from "@strands-agents/sdk";
 import { z } from "zod";
 import type { agentSpec } from "./protocol.js";
 import { openCode, observeSession } from "./opencode.js";
@@ -9,7 +10,7 @@ import type { Config } from "./storage.js";
 
 export class UnknownSubmission extends Error {}
 
-export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd: string, signal: AbortSignal, onSession: (id: string) => Promise<void> = async () => {}) {
+export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd: string, signal: AbortSignal, onSession: (id: string) => Promise<void> = async () => {}, onMessages?: (messages: MessageData[]) => Promise<void>, guidance?: () => Promise<string>) {
   const instructions = op.skill ? await readFile(config.skills[op.skill], "utf8") : "";
   const prompt = [instructions, op.prompt, op.input === undefined ? "" : JSON.stringify(op.input)].filter(Boolean).join("\n\n");
   const schema = { type: "object" as const, properties: { value: op.schema }, required: ["value"], additionalProperties: false };
@@ -21,6 +22,13 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
     signal.addEventListener("abort", () => controller.abort(), { once: true });
     signal.throwIfAborted();
     const stream = query({ prompt, options: {
+      hooks: guidance ? {
+        PostToolUse: [{ hooks: [async () => ({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: await guidance() } })] }],
+        Stop: [{ hooks: [async () => {
+          const text = await guidance();
+          return text ? { hookSpecificOutput: { hookEventName: "Stop", additionalContext: text } } : {};
+        }] }],
+      } : undefined,
       cwd, abortController: controller, tools: ["Read", "Grep", "Glob"],
       allowedTools: ["Read", "Grep", "Glob"], maxTurns: 24,
       outputFormat: { type: "json_schema", schema },
@@ -52,16 +60,33 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
       });
       if (observation.phase === "failed") throw Error(observation.error);
       if (observation.phase === "done") return { result: observation.result, session: session.id };
+      const instruction = await guidance?.();
+      if (instruction) {
+        try { await client.session.synthetic({ sessionID: session.id, text: instruction, delivery: "steer", resume: false }, { signal }); }
+        catch (error) { throw new UnknownSubmission(String(error)); }
+      }
       await delay(1000, undefined, { signal }).catch(error => { throw new UnknownSubmission(String(error)); });
     }
   }
-  const { Agent, tool } = await import("@strands-agents/sdk");
+  return strandsTurn(config, cwd, signal, prompt, schema, [], onMessages, guidance);
+}
+
+export async function strandsTurn(config: Config, cwd: string, signal: AbortSignal, prompt: string,
+  schema: Record<string, unknown>, messages: MessageData[], onMessages?: (messages: MessageData[]) => Promise<void>, guidance?: () => Promise<string>) {
+  const { Agent, tool, InterventionHandler, InterventionActions } = await import("@strands-agents/sdk");
   const { AskModel } = await import("./ask-model.js");
   const git = promisify(execFile);
   const options = { cwd, signal, maxBuffer: 256 * 1024 };
   const model = config.strandsAsk && new AskModel(config.strandsAsk.provider, { modelId: config.strandsAsk.model });
   const agent = new Agent({
-    model,
+    model, messages, printer: false,
+    interventions: guidance ? [new class extends InterventionHandler {
+      readonly name = "operator";
+      async beforeModelCall() {
+        const text = await guidance?.();
+        return text ? InterventionActions.guide(text) : InterventionActions.proceed();
+      }
+    }()] : [],
     structuredOutputSchema: z.fromJSONSchema(schema),
     tools: [
       tool({
@@ -79,5 +104,7 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
   signal.addEventListener("abort", () => agent.cancel(), { once: true });
   signal.throwIfAborted();
   const response = await agent.invoke(prompt, model ? { limits: { turns: 24 } } : undefined);
-  return { result: result.parse(response.structuredOutput).value };
+  const value = z.object({ value: z.unknown() }).parse(response.structuredOutput).value;
+  await onMessages?.(agent.messages.map(message => message.toJSON()));
+  return { result: value };
 }
