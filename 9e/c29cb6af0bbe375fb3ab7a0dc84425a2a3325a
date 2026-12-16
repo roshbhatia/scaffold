@@ -1,0 +1,27 @@
+README.md
+  s_58a95a8abf8598::t_a7185cab2a21c1 39-41,53
+  s_58a95a8abf8598::t_4e90037fe7f8e3 14,17,54-61
+docs/qualification.md
+  s_58a95a8abf8598::t_a7185cab2a21c1 13
+  s_58a95a8abf8598::t_5b5c9f7136a7a5 3,14,28-35
+  s_58a95a8abf8598::t_8169055b069b33 42
+  s_58a95a8abf8598::t_aaa973043eb0e9 36-41,43-44
+docs/execution-contract.md
+  s_58a95a8abf8598::t_a83e641e24e747 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9ec29cb6af0bbe375fb3ab7a0dc84425a2a3325a",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
