@@ -7,6 +7,10 @@
     let
       systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
     in {
+      checks = nixpkgs.lib.genAttrs systems (system: {
+        model = nixpkgs.legacyPackages.${system}.callPackage ./verification/check.nix {};
+      });
+
       devShells = nixpkgs.lib.genAttrs systems (system:
         let pkgs = nixpkgs.legacyPackages.${system};
         in {

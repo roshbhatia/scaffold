@@ -17,9 +17,11 @@ Init == /\ plan \in {Plan("local", "local"), Plan("devbox", "devbox"),
 Live(s) == step[s].starts - (step[s].errors + step[s].outputs)
 Ready(s) == s \in Reviewers \/ (\A r \in Reviewers : step[r].phase = "done")
 
+MayBegin(phase) == phase \in {"ready", "failed"}
+
 Begin(s) ==
     /\ Ready(s)
-    /\ step[s].phase \in {"ready", "failed"}
+    /\ MayBegin(step[s].phase)
     /\ step[s].attempts < 2
     /\ step' = [step EXCEPT ![s].phase = "sending", ![s].attempts = @ + 1]
     /\ UNCHANGED <<plan, replayed>>
