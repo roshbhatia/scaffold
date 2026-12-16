@@ -1,0 +1,19 @@
+flake.nix
+  s_58a95a8abf8598::t_acd17b9330e139 39-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "06ae3aa705616dbfa86735126c820b1baab9b031",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
