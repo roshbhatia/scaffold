@@ -1,0 +1,6 @@
+.sysinit/
+node_modules/
+dist/
+.codemode/
+states/
+result
