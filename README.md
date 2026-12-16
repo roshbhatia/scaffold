@@ -22,7 +22,6 @@ Leave the development service running. In a second shell, create a target config
   "state": "/absolute/persistent/codemode-state",
   "repositories": { "example": "/absolute/path/to/repository" },
   "harnesses": ["claude", "opencode"],
-  "opencodeUrl": "http://127.0.0.1:4096",
   "skills": {
     "review-change-groups": "/absolute/path/to/review-change-groups/SKILL.md",
     "review-call-graph": "/absolute/path/to/review-call-graph/SKILL.md"
@@ -37,7 +36,7 @@ node dist/cli.js build examples/review.ts .codemode/review.json
 node dist/cli.js worker .codemode/review.json --config .codemode/local.json
 ```
 
-In another shell, save `{"repo":"example","revision":"<full commit ID>"}` to `.codemode/input.json` and submit the run. Each attempt materializes that commit in its own checkout. Configure the selected harnesses on the target before submitting work.
+In another shell, save `{"repo":"example","revision":"<full commit ID>"}` to `.codemode/input.json` and submit the run. Each attempt materializes that commit in its own checkout. Configure the selected harnesses on the target before submitting work. Claude uses the Claude Agent SDK. OpenCode discovers the target-local v2 service and its authentication, or connects to an explicit `opencodeUrl`. The optional `opencodeModel` object selects a `providerID` and model `id`. Strands uses its native model configuration and can list or read files from the selected Git revision.
 
 ```sh
 node dist/cli.js run .codemode/review.json --input .codemode/input.json --target local
@@ -80,3 +79,5 @@ nix develop --command npm test
 ```
 
 The tests start an isolated persistent Temporal service, interrupt a worker, restart the service, complete a mixed-target run, and replay its exported history with the service stopped. The mixed-target fixture uses two local workers. A live devbox needs separate qualification. [Formal verification](verification/README.md)
+
+The repository also includes skills for [authoring workflows](skills/codemode-author/SKILL.md) and [operating runs](skills/codemode-operate/SKILL.md).

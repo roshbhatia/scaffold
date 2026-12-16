@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn, execFile } from "node:child_process";
 import { once } from "node:events";
-import { open, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { open, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { promisify } from "node:util";
+import { Client, Connection } from "@temporalio/client";
 
 const exec = promisify(execFile);
 const cli = resolve("dist/cli.js");
@@ -54,7 +55,19 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     const source = join(dir, "workflow.ts");
     const bundle = join(dir, "workflow.json");
     const input = join(dir, "input.json");
-    const revision = (await exec("git", ["rev-parse", "HEAD"])).stdout.trim();
+    const repo = join(dir, "example");
+    await mkdir(repo);
+    await exec("git", ["init", "-q", repo]);
+    await writeFile(join(repo, "probe.txt"), "cerulean\n");
+    await exec("git", ["-C", repo, "add", "probe.txt"]);
+    await exec("git", ["-C", repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"]);
+    const revision = (await exec("git", ["-C", repo, "rev-parse", "HEAD"])).stdout.trim();
+    const native = process.env.CODEMODE_TEST_HARNESS;
+    if (native) assert.ok(["claude", "opencode", "strands"].includes(native));
+    const nativeStep = native ? `
+      const word = await run.agent("native", { workspace, harness: ${JSON.stringify(native)}, prompt: "Read probe.txt. Return the single word in the file.", output: z.string() });
+      if (word !== "cerulean") throw Error("Unexpected native output");
+    ` : "";
     await writeFile(input, JSON.stringify({ repo: "example", revision }));
     await writeFile(source, `
       import { workflow, z } from "codemode";
@@ -63,13 +76,14 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
           run.exec("changes", { workspace, argv: ["git", "rev-parse", "HEAD"] }),
           run.exec("callers", { workspace, target: "second", argv: ["git", "rev-parse", "HEAD"] }),
         ]);
+        ${nativeStep}
         return run.exec("summary", { workspace, argv: ["echo", a.stdout, b.stdout] });
       });
     `);
     const configs = {};
     for (const target of ["local", "second"]) {
       configs[target] = join(dir, target + ".json");
-      await writeFile(configs[target], JSON.stringify({ target, state: join(dir, target), repositories: { example: process.cwd() } }));
+      await writeFile(configs[target], JSON.stringify({ target, state: join(dir, target), repositories: { example: repo }, harnesses: native ? [native] : [] }));
     }
     const built = await command("build", source, bundle);
     let server = start("temporal", serverArgs);
@@ -94,22 +108,46 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     server = start("temporal", serverArgs);
     await serverReady();
     local = worker("local");
-    const second = worker("second");
+    const validConfig = await readFile(configs.second, "utf8");
+    await writeFile(configs.second, JSON.stringify({ ...JSON.parse(validConfig), repositories: {} }));
+    let second = worker("second");
+    const connection = await Connection.connect({ address: env.TEMPORAL_ADDRESS });
+    try {
+      const handle = new Client({ connection }).workflow.getHandle(workflowId, runId);
+      let failed;
+      for (let i = 0; i < 120; i++) {
+        failed = (await handle.query("inspect")).find(s => s.id === "callers" && s.phase === "failed");
+        if (failed) break;
+        await delay(500);
+      }
+      assert.match(failed?.error ?? "", /Unknown repository/);
+    } finally {
+      await connection.close();
+    }
+    await stop(second);
+    await writeFile(configs.second, validConfig);
+    second = worker("second");
+    await Promise.all([1, 2].map(() => command("retry", workflowId, "callers", "1", "--run", runId)));
     const output = await command("result", workflowId, "--run", runId);
     assert.equal(output.exitCode, 0);
     const status = await command("inspect", workflowId, "--run", runId);
     assert.equal(status.status, "COMPLETED");
     assert.deepEqual(status.steps.map(s => [s.id, s.target, s.attempt, s.phase]), [
-      ["changes", "local", 1, "done"], ["callers", "second", 1, "done"], ["summary", "local", 1, "done"],
+      ["changes", "local", 1, "done"], ["callers", "second", 2, "done"],
+      ...(native ? [["native", "local", 1, "done"]] : []), ["summary", "local", 1, "done"],
     ]);
     assert.equal((await readFile(join(dir, "local", first, "stdout"), "utf8")).trim(), revision);
-    assert.equal((await readdir(join(dir, "local"))).length, 2);
-    assert.equal((await readdir(join(dir, "second"))).length, 1);
+    assert.equal((await readdir(join(dir, "local"))).length, native ? 3 : 2);
+    assert.equal((await readdir(join(dir, "second"))).length, 2);
     const history = join(dir, "history.json");
     await command("history", workflowId, history, "--run", runId);
     await Promise.all([stop(local), stop(second)]);
     await stop(server);
     assert.equal((await command("replay", bundle, history)).replayed, true);
+    const incompatible = join(dir, "incompatible.json");
+    await writeFile(source, 'import {workflow,z} from "codemode"; export default workflow("other", z.unknown(), async () => "early return");');
+    await command("build", source, incompatible);
+    await assert.rejects(command("replay", incompatible, history), /[Nn]on.?determin|mismatch/i);
   } catch (error) {
     const logs = await readFile(join(dir, "process.log"), "utf8");
     console.error(logs.slice(-6500));

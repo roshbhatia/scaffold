@@ -36,3 +36,37 @@ test("reconciles an accepted launch and retains an unresolved reservation", asyn
   await a.launch(missing);
   assert.match((await a.observe(missing)).error, /Unknown repository/);
 });
+
+test("observing a lost OpenCode reply reads the original session without sending another prompt", async t => {
+  const { createServer } = await import("node:http");
+  const { once } = await import("node:events");
+  const { writeFile } = await import("node:fs/promises");
+  const state = await mkdtemp(join(tmpdir(), "codemode-reconcile-"));
+  t.after(() => rm(state, { recursive: true, force: true }));
+  const requests = [];
+  let terminal = false;
+  const server = createServer((req, res) => {
+    requests.push([req.method, req.url]);
+    const data = req.url.endsWith("/context")
+      ? [{ type: "assistant", content: [{ type: "text", text: '{"value":"complete"}' }] }]
+      : { id: "original", outcome: terminal ? "succeeded" : undefined };
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ data }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(ok => server.close(ok)));
+  const config = { target: "local", state, repositories: {}, harnesses: ["opencode"], skills: {}, timeoutMs: 30000, opencodeUrl: "http://127.0.0.1:" + server.address().port };
+  const request = { ns: "default", run: "r", id: "review", attempt: 1, target: "local", operation: { kind: "agent", harness: "opencode" } };
+  const dir = directory(config, request);
+  await mkdir(dir);
+  await writeFile(join(dir, "session.json"), JSON.stringify("original"));
+  await writeFile(join(dir, "result.json"), JSON.stringify({ phase: "unknown" }));
+  const a = activities(config);
+  assert.deepEqual(await a.observe(request), { phase: "unknown", session: "original" });
+  terminal = true;
+  const expected = { phase: "done", session: "original", result: "complete" };
+  assert.deepEqual(await a.observe(request), expected);
+  assert.deepEqual(await a.observe(request), expected);
+  assert.deepEqual(requests, [["GET", "/api/session/original"], ["GET", "/api/session/original"], ["GET", "/api/session/original/context"]]);
+});

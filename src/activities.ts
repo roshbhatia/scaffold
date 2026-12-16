@@ -48,19 +48,35 @@ export function activities(config: Config): Activities {
     async observe(request): Promise<Observation> {
       if (request.target !== config.target) throw Error("Target identity mismatch");
       const dir = directory(config, request);
+      let session: string | undefined;
       try {
-        return observation.parse(JSON.parse(await readFile(join(dir, "result.json"), "utf8")));
+        session = z.string().parse(JSON.parse(await readFile(join(dir, "session.json"), "utf8")));
+      } catch (error) {
+        if (!hasCode(error, "ENOENT")) throw error;
+      }
+      try {
+        const recorded = observation.parse(JSON.parse(await readFile(join(dir, "result.json"), "utf8")));
+        if (recorded.phase !== "unknown" || request.operation.kind !== "agent" || request.operation.harness !== "opencode" || !session) {
+          return { ...recorded, session: session ?? recorded.session };
+        }
       } catch (error) {
         if (!hasCode(error, "ENOENT")) throw error;
       }
       try {
         const { pid } = z.object({ pid: z.number().int().positive() }).parse(JSON.parse(await readFile(join(dir, "process.json"), "utf8")));
         process.kill(pid, 0);
-        return { phase: "running" };
+        return { phase: "running", session };
       } catch (error) {
-        if (hasCode(error, "ENOENT") || hasCode(error, "ESRCH")) return { phase: "unknown" };
-        throw error;
+        if (!hasCode(error, "ENOENT") && !hasCode(error, "ESRCH")) throw error;
       }
+      if (session && request.operation.kind === "agent" && request.operation.harness === "opencode") {
+        const { openCode, observeSession } = await import("./opencode.js");
+        const current = await observeSession(await openCode(config), session, AbortSignal.timeout(10000));
+        if (current.phase === "done" || current.phase === "failed") await save(join(dir, "result.json"), current);
+        // A newly created session with no outcome is insufficient proof of prompt acceptance.
+        return current.phase === "running" ? { phase: "unknown", session } : current;
+      }
+      return { phase: "unknown", session };
     },
   };
 }

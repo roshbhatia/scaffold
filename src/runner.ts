@@ -2,7 +2,7 @@ import { spawn, execFile } from "node:child_process";
 import { open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { invoke } from "./agents.js";
+import { invoke, UnknownSubmission } from "./agents.js";
 import { operation } from "./protocol.js";
 import { save, type Config } from "./storage.js";
 
@@ -21,7 +21,7 @@ async function main() {
   if (stdout.trim() !== op.workspace.revision) throw Error("Checkout revision mismatch");
   if (op.kind === "agent") {
     process.chdir(cwd);
-    const output = await invoke(op, config, cwd, signal);
+    const output = await invoke(op, config, cwd, signal, id => save(join(dir, "session.json"), id));
     if (Buffer.byteLength(JSON.stringify(output)) > 256 * 1024) throw Error("Agent output exceeds 256 KiB");
     return { phase: "done", ...output };
   }
@@ -43,5 +43,5 @@ async function main() {
 try {
   await save(join(dir, "result.json"), await main());
 } catch (error) {
-  await save(join(dir, "result.json"), { phase: "failed", error: String(error).slice(0, 2000) });
+  await save(join(dir, "result.json"), { phase: error instanceof UnknownSubmission ? "unknown" : "failed", error: String(error).slice(0, 2000) });
 }

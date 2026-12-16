@@ -11,6 +11,7 @@ const configSchema = z.object({
   repositories: z.record(name, absolute),
   harnesses: z.array(harness).default([]),
   skills: z.record(name, absolute).default({}),
+  opencodeModel: z.object({ providerID: z.string().min(1), id: z.string().min(1) }).optional(),
   opencodeUrl: z.url().optional(),
   timeoutMs: z.number().int().min(1000).max(86400000).default(1800000),
 });

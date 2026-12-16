@@ -76,8 +76,8 @@ export function workflow<I extends z.ZodType, R>(
               observed = { phase: "unknown" };
             }
             step.phase = observed.phase;
+            if (observed.session) step.session = observed.session;
             if (observed.phase === "done") {
-              step.session = observed.session;
               try {
                 return validate(observed.result);
               } catch (error) {
