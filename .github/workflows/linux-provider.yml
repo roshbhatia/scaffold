@@ -1,0 +1,33 @@
+name: Linux provider
+run-name: Linux OpenCode (${{ inputs.runner }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Linux runner and Temporal placement
+        type: choice
+        default: ubuntu-24.04
+        options:
+          - ubuntu-24.04
+          - scaffold-linux
+
+permissions:
+  contents: read
+
+jobs:
+  package-info:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - if: inputs.runner == 'ubuntu-24.04'
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Install Ask and its OpenCode provider
+        run: nix profile add --profile "$RUNNER_TEMP/providers" ./extras#ask ./extras#opencode
+      - name: Read package metadata with Strands
+        env:
+          CI_RUNNER: ${{ inputs.runner }}
+        run: nix develop --command bash .github/scripts/linux-provider.sh
