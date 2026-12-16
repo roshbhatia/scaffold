@@ -1,0 +1,60 @@
+src/dashboard.ts
+  s_58a95a8abf8598::t_a95a731afa2182 1,5-8,11,13-17,19-23,25-27,36-44,47-52,54-55,57,59-62,64,66-74,76-83,87,89,92,95-103,105-115
+src/protocol.ts
+  s_58a95a8abf8598::t_1afb78d0aeba60 12
+src/runner.ts
+  s_58a95a8abf8598::t_1afb78d0aeba60 8,17-19,21-24
+src/review.ts
+  s_58a95a8abf8598::t_53f0eee3e17398 1-17,19-42,44-46,51-64,67-111,113-114,125-132,135-198
+tui/package.json
+  s_58a95a8abf8598::t_10d04190fca58b 1-6
+src/agents.ts
+  s_58a95a8abf8598::t_1afb78d0aeba60 93-97
+  s_58a95a8abf8598::t_f368e118e91b64 92
+src/sdk.ts
+  s_58a95a8abf8598::t_1afb78d0aeba60 22
+workflows/branch-review.ts
+  s_58a95a8abf8598::t_1afb78d0aeba60 1-16,18,21,25
+src/local.ts
+  s_58a95a8abf8598::t_1afb78d0aeba60 116-117,123
+README.md
+  s_58a95a8abf8598::t_bc7484d491e0d4 3,6-7,10-16,18,24-25,47,55
+docs/execution-contract.md
+  s_58a95a8abf8598::t_a9acecb5da031e 38-39
+examples/README.md
+  s_58a95a8abf8598::t_de4b887e26c6da 5-6
+examples/branch-review/README.md
+  s_58a95a8abf8598::t_c029145593e337 1-18
+flake.nix
+  s_58a95a8abf8598::t_02394d2e2c1eaa 11-25,37-38,43,53
+scaffold.review.json
+  s_58a95a8abf8598::t_f78393c26396c4 1
+skills/scaffold-operate/SKILL.md
+  s_58a95a8abf8598::t_9a50ab601f90f6 6-7
+src/cli.ts
+  s_58a95a8abf8598::t_66be99d255c205 17,26,44,76,100,103
+test/branch-review.mjs
+  s_58a95a8abf8598::t_d7ba4644069bf4 1-80
+test/runtime.test.mjs
+  s_58a95a8abf8598::t_d4455a6a2e7c9c 13-14,175
+tui/dashboard.mjs
+  s_58a95a8abf8598::t_d319569fa32cf8 1-125
+tui/package-lock.json
+  s_58a95a8abf8598::t_9720f2774644c6 1-254
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c31093cad58833a1d876d62cde5ef443f28b9715",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
