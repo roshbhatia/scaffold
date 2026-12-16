@@ -1,0 +1,23 @@
+README.md
+  s_b6ff76dba87e3f::t_b434d7d407001c 59-62,64-67,69-87
+docs/qualification.md
+  s_b6ff76dba87e3f::t_b5c3a9c264558e 3,12,25-27
+examples/verify-chart-update.ts
+  s_b6ff76dba87e3f::t_c35340d1135013 1-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aebbf2cb8b4852725fc7da9cdfab0ee1b6f5bd2f",
+  "prompts": {},
+  "sessions": {
+    "s_b6ff76dba87e3f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27fc4-2b66-7b02-9590-081981661841",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
