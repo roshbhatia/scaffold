@@ -89,6 +89,10 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     for (const target of ["local", "second"]) {
       configs[target] = join(dir, target + ".json");
       const config = { target, state: join(dir, target), repositories: { example: repo }, harnesses: native ? [native] : [] };
+      if (native === "strands" && process.env.SCAFFOLD_TEST_STRANDS_ASK) {
+        const provider = process.env.SCAFFOLD_TEST_STRANDS_ASK;
+        config.strandsAsk = provider === "default" ? {} : { provider };
+      }
       if (native === "opencode" && process.env.SCAFFOLD_TEST_OPENCODE_MODEL) {
         const model = /^([^/]+)\/(.+)$/.exec(process.env.SCAFFOLD_TEST_OPENCODE_MODEL);
         assert.ok(model, "SCAFFOLD_TEST_OPENCODE_MODEL must be provider/model");

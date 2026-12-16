@@ -13,6 +13,7 @@ const configSchema = z.object({
   skills: z.record(name, absolute).default({}),
   opencodeModel: z.object({ providerID: z.string().min(1), id: z.string().min(1) }).optional(),
   opencodeUrl: z.url().optional(),
+  strandsAsk: z.object({ provider: name.optional(), model: z.string().min(1).optional() }).optional(),
   timeoutMs: z.number().int().min(1000).max(86400000).default(1800000),
 });
 export type Config = z.infer<typeof configSchema>;

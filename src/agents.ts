@@ -56,9 +56,12 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
     }
   }
   const { Agent, tool } = await import("@strands-agents/sdk");
+  const { AskModel } = await import("./ask-model.js");
   const git = promisify(execFile);
   const options = { cwd, signal, maxBuffer: 256 * 1024 };
+  const model = config.strandsAsk && new AskModel(config.strandsAsk.provider, { modelId: config.strandsAsk.model });
   const agent = new Agent({
+    model,
     structuredOutputSchema: z.fromJSONSchema(schema),
     tools: [
       tool({
@@ -75,6 +78,6 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
   });
   signal.addEventListener("abort", () => agent.cancel(), { once: true });
   signal.throwIfAborted();
-  const response = await agent.invoke(prompt);
+  const response = await agent.invoke(prompt, model ? { limits: { turns: 24 } } : undefined);
   return { result: result.parse(response.structuredOutput).value };
 }
