@@ -1,0 +1,21 @@
+extras/README.md
+  s_58a95a8abf8598::t_0fdfd60f39d13e 29
+docs/qualification.md
+  s_58a95a8abf8598::t_a5bcf41c0b2002 44-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d371152710a0fd06ecf55e4549dd961479f3dfb2",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
