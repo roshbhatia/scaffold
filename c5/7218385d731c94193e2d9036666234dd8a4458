@@ -1,0 +1,23 @@
+.github/scripts/linux-provider.sh
+  s_58a95a8abf8598::t_254194eed641b4 1-67
+extras/README.md
+  s_58a95a8abf8598::t_254194eed641b4 24-29
+.github/workflows/linux-provider.yml
+  s_58a95a8abf8598::t_254194eed641b4 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c57218385d731c94193e2d9036666234dd8a4458",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
