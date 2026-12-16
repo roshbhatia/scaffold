@@ -46,7 +46,7 @@ node dist/cli.js result WORKFLOW_ID --run RUN_ID
 
 ## Target placement
 
-Workers can run as native processes locally or on a VM, through an SSH session, or under a container or job supervisor. Each worker polls its target's Temporal queue. A target name must consistently identify the same durable state directory and repository bindings. The submitting machine and workers require access to the same Temporal address and namespace. Set `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TLS=1`, and, when applicable, `TEMPORAL_API_KEY` in the process environment.
+Workers can run as native processes locally or on a VM, through an SSH session, or under a container or job supervisor. Each worker polls its target's Temporal queue. A target name must consistently identify the same durable state directory and repository bindings. The submitting machine and workers require access to the same Temporal address and namespace. Set `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TLS=1`, and, when applicable, `TEMPORAL_API_KEY` in the process environment. For mTLS set `TEMPORAL_TLS_CERT` and `TEMPORAL_TLS_KEY` to certificate and key files on that machine. Set `TEMPORAL_TLS_CA` when using a private CA.
 
 For an existing Linux Namespace devbox, configure the target paths, Node 22+, Git, npm, harness authentication and Temporal access on the box. Use its target name in `.codemode/box.json`. The following command transfers the built runtime, lockfile, workflow bundle and target configuration, installs dependencies on the box, and starts a detached worker.
 
@@ -58,7 +58,7 @@ Use the returned execution ID with `devbox logs BOX EXEC_ID`. Keep the target's 
 
 ## Inspect and recover
 
-Each step records its target, requested revision, phase, attempt and known execution reference. A successful command returns its exit code and references of the form `target/attempt-key/stdout` and `target/attempt-key/stderr`. Read the files under that target's state directory. Agent results are validated against the author's schema before the workflow uses them.
+Inspection reads the last recorded step state from Temporal even when the worker is offline. Each step records its target, requested revision, phase, attempt and known execution reference. A successful command returns its exit code and references of the form `target/attempt-key/stdout` and `target/attempt-key/stderr`. Read the files under that target's state directory. Agent results are validated against the author's schema before the workflow uses them.
 
 ```sh
 node dist/cli.js retry WORKFLOW_ID STEP FAILED_ATTEMPT --run RUN_ID
@@ -78,6 +78,6 @@ nix develop --command npm ci
 nix develop --command npm test
 ```
 
-The tests start an isolated persistent Temporal service, interrupt a worker, restart the service, complete a mixed-target run, and replay its exported history with the service stopped. The mixed-target fixture uses two local workers. A live devbox needs separate qualification. [Formal verification](verification/README.md)
+The tests start an isolated persistent Temporal service, interrupt a worker, restart the service, complete a mixed-target run, and replay its exported history with the service stopped. The mixed-target fixture uses two local workers. To qualify a configured native harness against a synthetic Git repository, run `CODEMODE_TEST_HARNESS=claude nix develop --command npm test` or substitute `opencode` or `strands`. This mode invokes a real model. A live devbox needs separate qualification. [Formal verification](verification/README.md)
 
 The repository also includes skills for [authoring workflows](skills/codemode-author/SKILL.md) and [operating runs](skills/codemode-operate/SKILL.md).

@@ -21,7 +21,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
   const { port: number } = port.address();
   await new Promise(ok => port.close(ok));
   const env = { ...process.env, TEMPORAL_ADDRESS: "127.0.0.1:" + number, TEMPORAL_NAMESPACE: "default", TEMPORAL_TLS: "0" };
-  delete env.TEMPORAL_API_KEY;
+  for (const key of ["TEMPORAL_API_KEY", "TEMPORAL_TLS_CERT", "TEMPORAL_TLS_KEY", "TEMPORAL_TLS_CA"]) delete env[key];
   const clients = new Set();
   const log = await open(join(dir, "process.log"), "a");
   function start(bin, args) {
@@ -104,6 +104,9 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     }
     assert.ok(first, "first target did not finish its external command");
     await stop(local, true);
+    const offline = await command("inspect", workflowId, "--run", runId);
+    assert.equal(offline.status, "RUNNING");
+    assert.ok(offline.steps.some(step => step.id === "changes"));
     await stop(server);
     server = start("temporal", serverArgs);
     await serverReady();

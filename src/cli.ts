@@ -8,6 +8,7 @@ import { NativeConnection, Worker } from "@temporalio/worker";
 import { z } from "zod";
 import { prepare, loadBundle } from "./bundle.js";
 import { startDevboxWorker } from "./devbox.js";
+import { connectionOptions } from "./connection.js";
 import { activities } from "./activities.js";
 import { loadConfig } from "./storage.js";
 import { name, queue, type Invocation } from "./protocol.js";
@@ -50,11 +51,7 @@ async function main() {
   }
 
   const namespace = process.env.TEMPORAL_NAMESPACE ?? "default";
-  const endpoint = {
-    address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
-    tls: process.env.TEMPORAL_TLS === "1" || Boolean(process.env.TEMPORAL_API_KEY),
-    apiKey: process.env.TEMPORAL_API_KEY,
-  };
+  const endpoint = await connectionOptions();
   if (action === "worker") {
     const config = await loadConfig(needed(values.config, "--config"));
     const bundle = await loadBundle(file);
@@ -83,14 +80,20 @@ async function main() {
       const invocation: Invocation = { input, target, targets, digest: bundle.digest };
       const handle = await client.workflow.start("execute", {
         workflowId: values.id ?? randomUUID(), workflowIdReusePolicy: "REJECT_DUPLICATE",
-        taskQueue: queue(bundle.digest, target), args: [invocation],
+        taskQueue: queue(bundle.digest, target), args: [invocation], memo: { "codemode.inspect": 1 },
       });
       return print({ workflowId: handle.workflowId, runId: handle.firstExecutionRunId, digest: bundle.digest });
     }
     const handle = client.workflow.getHandle(file, values.run);
     if (action === "inspect") {
       const description = await handle.describe();
-      return print({ workflowId: file, runId: description.runId, status: description.status.name, steps: await handle.query("inspect") });
+      const memo = description.memo ?? {};
+      const steps = memo["codemode.inspect"] === 1
+        ? Object.entries(memo).filter(([key]) => key.startsWith("codemode.step."))
+            .map(([, value]) => z.object({ index: z.number(), step: z.record(z.string(), z.unknown()) }).parse(value))
+            .sort((a, b) => a.index - b.index).map(record => record.step)
+        : await handle.query("inspect");
+      return print({ workflowId: file, runId: description.runId, status: description.status.name, steps });
     }
     if (action === "result") return print(await handle.result());
     if (action === "retry") {

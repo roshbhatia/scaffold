@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   ApplicationFailure, condition, defineQuery, defineSignal, proxyActivities,
-  setHandler, sleep, workflowInfo, isCancellation,
+  setHandler, sleep, workflowInfo, isCancellation, upsertMemo,
 } from "@temporalio/workflow";
 import {
   agentSpec, execSpec, name, queue, type Activities, type ExecResult, type Harness,
@@ -48,7 +48,17 @@ export function workflow<I extends z.ZodType, R>(
           throw ApplicationFailure.nonRetryable(`Duplicate step or unconfigured target: ${id} on ${target}`);
         }
         const step: Step = { id, target, workspace: op.workspace, attempt: 1, phase: "sending" };
+        const index = steps.size;
         steps.set(id, step);
+        let published = "";
+        function publish() {
+          const state = JSON.stringify(step);
+          if (state !== published) {
+            upsertMemo({ ["codemode.step." + id]: { index, step: { ...step } } });
+            published = state;
+          }
+        }
+        publish();
         const { launch } = proxyActivities<Activities>({
           taskQueue: queue(invocation.digest, target), startToCloseTimeout: "2 minutes",
           retry: { maximumAttempts: 1 },
@@ -66,6 +76,7 @@ export function workflow<I extends z.ZodType, R>(
             if (isCancellation(error)) throw error;
             step.phase = "unknown";
           }
+          publish();
           let pollDelay = 1000;
           for (;;) {
             let observed: Observation;
@@ -79,7 +90,9 @@ export function workflow<I extends z.ZodType, R>(
             if (observed.session) step.session = observed.session;
             if (observed.phase === "done") {
               try {
-                return validate(observed.result);
+                const value = validate(observed.result);
+                publish();
+                return value;
               } catch (error) {
                 step.phase = "failed";
                 step.error = `Invalid output for ${id}: ${String(error).slice(0, 2000)}`;
@@ -90,9 +103,11 @@ export function workflow<I extends z.ZodType, R>(
               step.error = observed.error;
               break;
             }
+            publish();
             await sleep(pollDelay);
             pollDelay = Math.min(pollDelay * 2, 120000);
           }
+          publish();
           await condition(() => requested.has(id));
           requested.delete(id);
           step.attempt++;
@@ -100,6 +115,7 @@ export function workflow<I extends z.ZodType, R>(
           delete step.error;
           delete step.execution;
           delete step.session;
+          publish();
         }
       }
       const run: Run = {
