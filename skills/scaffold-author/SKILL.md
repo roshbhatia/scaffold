@@ -1,7 +1,9 @@
 ---
 name: scaffold-author
-description: Author or change a durable TypeScript workflow for Scaffold when named steps need persisted results, retry, or replay across worker restarts.
+description: "Write or change a Scaffold TypeScript workflow. Use for code mode when an agent composes tools into a reusable program, passes typed results between commands, or needs named steps it can inspect and recover."
 ---
+
+Use TypeScript for the decisions between tools. For example, read a manifest with `run.json`, branch on its validated version, and pass that version as one argument to the next CLI. Keep a one-off command or a short pipeline in the shell when its output answers the request directly.
 
 Export a default `workflow(name, inputSchema, body)` and import `workflow` and `z` from `scaffold`. Give each step a unique ID. The workflow body replays, so put process launches, filesystem reads and model calls behind step APIs.
 

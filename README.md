@@ -1,6 +1,6 @@
 # Scaffold
 
-Scaffold runs TypeScript workflows that need to remember which steps finished. A workflow can read a value from one CLI, use it in another command, and recover its completed steps after a worker restart. The control plane runs locally with Temporal.
+Scaffold lets you compose tools in TypeScript. A workflow can read typed JSON from one CLI, choose the next command, and pass it just the value it needs. Each named step records its result, so you can inspect a run or recover completed work after a worker restart. The control plane runs locally with Temporal.
 
 Install from this checkout with `nix profile add .`. Run a workflow in the foreground to get its result, or add `--detach` to get IDs for a later inspection.
 
