@@ -4,7 +4,7 @@ From your feature worktree, run the first review and open its result.
 
 ```sh
 scaffold review --base origin/main
-scaffold
+scaffold tui --last
 ```
 
 Select **patch** and press **l** to read Git’s diagnostics. Fix a reported line in your editor, return to the dashboard, and press **n**. Scaffold captures your edit for the new run, including changes you have yet to stage. Press **Esc** to browse both runs.

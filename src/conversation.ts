@@ -11,6 +11,7 @@ import type { RunStep } from "./runs.js";
 import { hasCode, save, type Config } from "./storage.js";
 
 export async function talk(workflowId: string, step: RunStep, configPath?: string) {
+  if (step.agentRef) return interactive("agents", ["resume", step.agentRef]);
   const dir = await attemptDirectory(workflowId, step, configPath);
   const { op: raw, config }: { op: unknown; config: Config } = JSON.parse(await readFile(join(dir, "request.json"), "utf8"));
   const op = operation.parse(raw);
@@ -50,9 +51,13 @@ export async function talk(workflowId: string, step: RunStep, configPath?: strin
   const session = op.harness === "opencode" ? (await (await openCode(config)).session.fork({ sessionID: step.session })).id : step.session;
   const args = op.harness === "claude" ? ["--resume", session, "--fork-session"]
     : [...(config.opencodeUrl ? ["--server", config.opencodeUrl] : []), "--session", session];
-  const child = spawn(op.harness, args, { cwd, stdio: "inherit" });
+  return interactive(op.harness, args, cwd);
+}
+
+async function interactive(command: string, args: string[], cwd?: string) {
+  const child = spawn(command, args, { cwd, stdio: "inherit" });
   await new Promise<void>((ok, fail) => {
     child.once("error", fail);
-    child.once("exit", (code, signal) => code === 0 ? ok() : fail(Error(op.harness + " exited with " + (signal ?? code))));
+    child.once("exit", (code, signal) => code === 0 ? ok() : fail(Error(command + " exited with " + (signal ?? code))));
   });
 }

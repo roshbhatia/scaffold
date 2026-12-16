@@ -18,8 +18,16 @@ interface AgentOptions<S extends z.ZodType> extends Placement {
   skill?: string;
   output: S;
 }
+interface Command {
+  agentRef?: string;
+  argv: string[];
+  target?: string;
+  workspace?: Workspace;
+  inWorktree?: boolean;
+}
 export interface Run {
-  exec(id: string, options: Placement & { argv: string[]; inWorktree?: boolean }): Promise<ExecResult>;
+  exec(id: string, options: Command): Promise<ExecResult>;
+  json<S extends z.ZodType>(id: string, options: Command & { output: S; field?: string }): Promise<z.output<S>>;
   agent<S extends z.ZodType>(id: string, options: AgentOptions<S>): Promise<z.output<S>>;
 }
 const inspect = defineQuery<Step[]>("inspect");
@@ -51,7 +59,7 @@ export function workflow<I extends z.ZodType, R>(
       });
 
       async function execute<T>(
-        id: string, target: string, op: Operation, validate: (value: unknown) => T,
+        id: string, target: string, op: Operation, validate: (value: unknown, step: Step) => T,
       ): Promise<T> {
         name.parse(id);
         if (steps.has(id) || !invocation.targets.includes(target)) {
@@ -59,6 +67,7 @@ export function workflow<I extends z.ZodType, R>(
         }
         const step: Step = { id, target, workspace: op.workspace, attempt: 1, phase: "sending", kind: op.kind };
         if (op.kind === "agent") step.harness = op.harness;
+        else if (op.agentRef) step.agentRef = op.agentRef;
         const index = steps.size;
         steps.set(id, step);
         let published = "";
@@ -102,7 +111,7 @@ export function workflow<I extends z.ZodType, R>(
             if (observed.session) step.session = observed.session;
             if (observed.phase === "done") {
               try {
-                const value = validate(observed.result);
+                const value = validate(observed.result, step);
                 publish();
                 return value;
               } catch (error) {
@@ -124,6 +133,7 @@ export function workflow<I extends z.ZodType, R>(
           requested.delete(id);
           step.attempt++;
           step.phase = "sending";
+          delete step.exitCode;
           delete step.guidance;
           delete step.error;
           delete step.execution;
@@ -134,8 +144,15 @@ export function workflow<I extends z.ZodType, R>(
       const run: Run = {
         exec(id, options) {
           const spec = execSpec.parse({ ...options, kind: "exec" });
-          return execute(id, options.target ?? invocation.target, spec, value =>
-            z.object({ exitCode: z.number().int(), stdout: z.string(), stderr: z.string() }).parse(value));
+          return execute(id, options.target ?? invocation.target, spec, (value, step) => {
+            const result = z.object({ exitCode: z.number().int(), stdout: z.string(), stderr: z.string() }).parse(value);
+            step.exitCode = result.exitCode;
+            return result;
+          });
+        },
+        json(id, { output, field, ...options }) {
+          const spec = execSpec.parse({ ...options, kind: "exec", json: { field } });
+          return execute(id, options.target ?? invocation.target, spec, value => output.parse(value));
         },
         agent(id, options) {
           const spec = agentSpec.parse({

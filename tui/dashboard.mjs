@@ -32,18 +32,20 @@ function hints() {
   if (guiding) help.content = "Enter send   Esc back";
   else if (confirm) help.content = (confirm.action === "retry" ? "Retry this failed attempt?" : "Cancel workflow? Detached commands may continue.") + "   y yes   Esc back";
   else if (screen.view === "text") help.content = "↑↓ scroll   Esc back";
-  else if (screen.view === "runs") help.content = "Enter inspect   n review this branch   a agent review   f filter   q quit";
+  else if (screen.view === "runs") help.content = "Enter inspect   f filter   q quit";
   else {
     const step = selected();
-    const keys = ["n rerun branch review", "a agent review"];
+    const keys = screen.branchReview ? ["n rerun branch review", "a agent review"] : [];
     if (step?.kind === "exec") keys.push("l logs");
-    if (step && step.kind !== "exec") keys.push("t talk");
+    if (step?.agentRef) keys.push("t resume in agents");
+    else if (step && step.kind !== "exec") keys.push("t talk");
     if (screen.status === "RUNNING") {
       if (step?.kind === "agent" && step.phase === "running") keys.push("g guide");
       if (step?.phase === "failed") keys.push("r retry");
       keys.push("c cancel");
     }
     if (screen.status === "COMPLETED") keys.push("v result");
+    if (screen.status === "FAILED") keys.push("v failure");
     help.content = [...keys, "Esc runs"].join("   ");
   }
 }
@@ -72,12 +74,12 @@ renderer.keyInput.on("keypress", async key => {
     if (["up", "k", "down", "j"].includes(k)) body.scrollBy(k === "up" || k === "k" ? -1 : 1);
     return;
   }
-  if (k === "n" || k === "a") { perform(k === "n" ? "review" : "review-agent"); return; }
+  if (screen.branchReview && (k === "n" || k === "a")) { perform(k === "n" ? "review" : "review-agent"); return; }
   if (screen.view === "runs") { if (k === "f") perform("filter"); return; }
   const step = selected();
-  if (k === "v" && screen.status === "COMPLETED") perform("result");
+  if (k === "v" && ["COMPLETED", "FAILED"].includes(screen.status)) perform("result");
   if (k === "l" && step?.kind === "exec") perform("logs");
-  if (k === "t" && step && step.kind !== "exec") {
+  if (k === "t" && step && (step.agentRef || step.kind !== "exec")) {
     paused = true; await renderer.suspend(); perform("talk");
   }
   if (screen.status !== "RUNNING") return;

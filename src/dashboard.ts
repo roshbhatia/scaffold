@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
-import type { Client } from "@temporalio/client";
+import { WorkflowFailedError, type Client } from "@temporalio/client";
 import { z } from "zod";
 import { attemptDirectory, root } from "./local.js";
 import { guideStep, inspectRun, listRuns } from "./runs.js";
@@ -9,14 +9,19 @@ import { comparison, lastReview, launchReview, reviewState, worktree } from "./r
 import { talk } from "./conversation.js";
 
 const event = z.object({ action: z.string(), selection: z.string().optional(), text: z.string().optional() });
-export async function dashboard(client: Client, configPath?: string) {
+export async function dashboard(client: Client, configPath?: string, workflowId?: string, runId?: string, last = false) {
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw Error("The dashboard needs a terminal. Use scaffold list for JSON.");
   const tree = await worktree().catch(() => undefined);
-  let review = tree ? await lastReview(tree) : null;
-  let run = review ? { workflowId: review.workflowId, runId: review.runId } : undefined;
+  let review = tree && (last || workflowId) ? await lastReview(tree, workflowId) : null;
+  let run: { workflowId: string; runId: string } | undefined;
+  if (workflowId) {
+    const selected = await client.workflow.getHandle(workflowId, runId).describe();
+    run = { workflowId: selected.workflowId, runId: selected.runId };
+    if (review?.runId !== run.runId) review = null;
+  } else if (review) run = review;
   let steps: Awaited<ReturnType<typeof inspectRun>>["steps"] = [];
   const filters = ["", "RUNNING", "COMPLETED", "FAILED"];
-  let filter = 0, notice = "", busy = false, ready = false;
+  let filter = 0, notice = last && !review ? "No saved branch review in this worktree." : "", busy = false, ready = false;
   let viewer: { title: string; text: string } | undefined;
   const ui = spawn("bun", [join(root, "tui/dashboard.mjs")], { stdio: ["inherit", "inherit", "inherit", "ipc"], serialization: "json" });
   function send(message: object) { if (ui.connected) ui.send(message); }
@@ -38,11 +43,11 @@ export async function dashboard(client: Client, configPath?: string) {
     steps = state.steps;
     const verdicts = new Map(report?.checks.map(c => [c.id, c.exitCode === 0 ? "passed" : "failed"]));
     const completed = steps.filter(s => s.phase === "done").length;
-    send({ view: "steps", title: review ? review.branch : run.workflowId, status: state.status,
+    send({ view: "steps", title: review ? review.branch : state.title, status: state.status, branchReview: Boolean(review),
       outcome: report?.outcome, issues: report?.issues.join("\n"),
       subtitle: review ? comparison(review) : state.workflowId, completed, total: steps.length, notice,
-      options: steps.map(s => ({ value: s.id, name: s.id, kind: s.kind, phase: s.phase, description:
-        [verdicts.get(s.id) ?? s.phase, s.harness ?? s.kind, "attempt " + s.attempt, s.error, s.guidance?.at(-1)?.status].filter(Boolean).join("  ·  ") })) });
+      options: steps.map(s => ({ value: s.id, name: s.id, kind: s.kind, phase: s.phase, agentRef: s.agentRef, description:
+        [verdicts.get(s.id) ?? s.phase, s.harness ?? s.kind, s.exitCode !== undefined ? "exit " + s.exitCode : undefined, "attempt " + s.attempt, s.agentRef, s.error, s.guidance?.at(-1)?.status].filter(Boolean).join("  ·  ") })) });
   }
   async function act(action: string, selection?: string, text?: string) {
     if (action === "ready") { ready = true; return; }
@@ -71,7 +76,13 @@ export async function dashboard(client: Client, configPath?: string) {
         const report = await reviewState(client, review);
         viewer = { title: "Review result", text: [report.outcome, ...report.issues,
           ...report.checks.map(c => (c.exitCode ? "FAIL  " : "PASS  ") + c.argv.join(" "))].join("\n") };
-      } else viewer = { title: "Workflow result", text: JSON.stringify(await handle().result(), null, 2) };
+      } else {
+        try { viewer = { title: "Workflow result", text: JSON.stringify(await handle().result(), null, 2) }; }
+        catch (error) {
+          if (!(error instanceof WorkflowFailedError)) throw error;
+          viewer = { title: "Workflow failure", text: String(error.cause ?? error) };
+        }
+      }
     }
     if (action === "cancel") { await handle().cancel(); notice = "Cancellation requested."; }
     if (!step) return;

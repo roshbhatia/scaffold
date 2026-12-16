@@ -33,7 +33,8 @@
           nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
           installPhase = ''
             runHook preInstall
-            mkdir -p "$out/lib/scaffold" "$out/bin"
+            mkdir -p "$out/lib/scaffold" "$out/bin" "$out/share/scaffold"
+            cp -r skills "$out/share/scaffold/"
             ln -s ${dashboard} "$out/lib/scaffold/tui"
             cp -r dist examples workflows node_modules "$out/lib/scaffold/"
             cp ${./package.json} "$out/lib/scaffold/package.json"

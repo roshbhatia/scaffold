@@ -1,5 +1,5 @@
 import { spawn, execFile } from "node:child_process";
-import { open, readFile } from "node:fs/promises";
+import { mkdir, open, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { invoke, UnknownSubmission } from "./agents.js";
@@ -15,15 +15,20 @@ async function main() {
   const config: Config = request.config;
   const signal = AbortSignal.timeout(config.timeoutMs);
   const inWorktree = op.kind === "exec" && op.inWorktree;
-  const repo = config.repositories[op.workspace.repo];
-  const cwd = inWorktree ? repo : join(dir, "workspace");
+  let cwd = join(dir, "workspace");
   await save(join(dir, "process.json"), { pid: process.pid });
-  if (!inWorktree) {
-    await run("git", ["clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", config.repositories[op.workspace.repo], cwd], { signal });
-    await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", op.workspace.revision], { cwd, signal });
+  if (op.workspace) {
+    const repo = config.repositories[op.workspace.repo];
+    if (inWorktree) cwd = repo;
+    else {
+      await run("git", ["clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", repo, cwd], { signal });
+      await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", op.workspace.revision], { cwd, signal });
+    }
+    const { stdout } = await run("git", ["rev-parse", "HEAD"], { cwd, signal });
+    if (stdout.trim() !== op.workspace.revision) throw Error("Checkout revision mismatch");
+  } else {
+    await mkdir(cwd, { mode: 0o700 });
   }
-  const { stdout } = await run("git", ["rev-parse", "HEAD"], { cwd, signal });
-  if (stdout.trim() !== op.workspace.revision) throw Error("Checkout revision mismatch");
   if (op.kind === "agent") {
     process.chdir(cwd);
     const output = await invoke(op, config, cwd, signal, id => save(join(dir, "session.json"), id),
@@ -44,6 +49,20 @@ async function main() {
       await err.writeFile(String(error) + "\n");
       return hasCode(error, "ENOENT") ? 127 : 126;
     });
+    if (op.json) {
+      if (exitCode !== 0) throw Error(op.argv[0] + " exited with " + exitCode + ". See step logs.");
+      if ((await out.stat()).size > 1024 * 1024) throw Error("JSON stdout exceeds 1 MiB. Narrow the command output.");
+      let value: unknown;
+      try { value = JSON.parse(await readFile(join(dir, "stdout"), "utf8")); }
+      catch { throw Error(op.argv[0] + " returned invalid JSON. See step logs."); }
+      const field = op.json.field;
+      if (field !== undefined) {
+        if (!value || typeof value !== "object" || !Object.hasOwn(value, field)) throw Error("Missing JSON field " + field);
+        value = Reflect.get(value, field);
+      }
+      if (Buffer.byteLength(JSON.stringify(value)) > 256 * 1024) throw Error("JSON result exceeds 256 KiB. Select a smaller field.");
+      return { phase: "done", result: value };
+    }
     const base = `${config.target}/${request.key}/`;
     return { phase: "done", result: { exitCode, stdout: base + "stdout", stderr: base + "stderr" } };
   } finally {

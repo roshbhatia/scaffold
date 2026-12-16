@@ -1,10 +1,39 @@
 # Scaffold
 
-Review the current Git branch from any directory in its worktree. Install Scaffold once from this checkout with `nix profile add .`, then use it in the repository you want to review.
+Scaffold runs TypeScript workflows that need to remember which steps finished. A workflow can read a value from one CLI, use it in another command, and recover its completed steps after a worker restart. The control plane runs locally with Temporal.
+
+Install from this checkout with `nix profile add .`. Run a workflow in the foreground to get its result, or add `--detach` to get IDs for a later inspection.
 
 ```sh
-scaffold review          # check the whole branch and current edits
-scaffold                 # reopen this branch’s review in the terminal
+scaffold start ./workflow.ts --input input.json
+scaffold                         # browse workflow runs
+scaffold tui WORKFLOW_ID          # open one run
+```
+
+Pipe JSON into `--input -` to submit from another command. This also works with `--detach`.
+
+### Compose with sysinit
+
+Use `agents center` for a cross-harness session view and `task-queue` for a single queued job. Scaffold adds value when a later step needs a recorded result from an earlier one.
+
+The [verify-session workflow](examples/verify-session/) reads a revision from an existing conversation using `agents review REF --json`. Ere runs the supplied check inside the selected sandbox when its HEAD matches. Scaffold records the outcome and retains the native session reference for follow-up.
+
+| What you need | Owner |
+| --- | --- |
+| Track work and its acceptance criteria | Taskwarrior |
+| Select a checkout | `sy` |
+| Schedule a task-linked command | `task-queue submit --task UUID --cwd CHECKOUT -- scaffold start ...` |
+| Sequence steps, retain outcomes, retry or replay | Scaffold and Temporal |
+| Run an argv in a persistent sandbox | `ere --host HOST exec RUNNER -- COMMAND ...` |
+| Inspect a native conversation, attach its terminal, or resume it | `agents review REF`, `agents attach REF`, `agents resume REF` |
+
+Use `run.exec` for an exit code and log paths. Use `run.json` for a value that another step needs. A command without a workspace runs in a private directory on the worker. Set `field` to record one top-level JSON field in Temporal. The worker retains the original stdout locally. Set `agentRef` on a command tied to a native session to expose it in inspection and the TUI.
+
+### Review a branch
+
+```sh
+scaffold review
+scaffold tui --last
 ```
 
 The CLI finds the branch’s merge base with the remote default branch, falling back to main or master. Use `--base REF` to choose another base. The patch check includes current edits and nonignored untracked files. A failed check prints its diagnostics and exits with status 1. Fix the issue and press **n** in the dashboard to review the new changes. Use **l** for step logs, **v** for the result, and **Esc** to browse previous runs.
@@ -47,6 +76,10 @@ Logs and conversations live on the worker. Local runs launched with `start` reme
 Local runs started with `scaffold start` keep their bundle, worker configuration and attempt files in `.scaffold/runs/ID/`. Set `SCAFFOLD_HOME` to share one state directory across checkouts. Branch reviews keep snapshots, worker configuration and logs under the worktree’s Git directory in `scaffold/`. Local Temporal listens on loopback. New services store history in `$XDG_STATE_HOME/scaffold/temporal.db` (default `~/.local/state/scaffold/temporal.db`). An explicit `SCAFFOLD_HOME` or an existing checkout database takes precedence. Set `TEMPORAL_ADDRESS` to use an existing service. The foreground worker exits when the workflow finishes. To resume polling after an interruption, use `scaffold worker .scaffold/runs/ID/bundle.json --config .scaffold/runs/ID/worker.json`.
 
 Install an [optional provider](extras/README.md) on the worker for the Strands example. See [worker operations](docs/operations.md) for manual bundles, multiple targets, Namespace and offline replay. [Execution contract](docs/execution-contract.md) · [Qualification results](docs/qualification.md)
+
+## Agent skills
+
+The repository exposes `scaffold-author` and `scaffold-operate` through the Codex and Claude project skill directories. The Nix package also ships both under `share/scaffold/skills/` for use in a harness skill root outside this checkout.
 
 ## Verify
 

@@ -192,7 +192,7 @@ export async function reviewCommand(client: Client, options: Options & { repo?: 
   else {
     console.log(status.issues.join("\n") || (status.outcome === "passed" ? "Passed" : "Running"));
     for (const check of status.checks) console.log(`  ${check.exitCode === 0 ? "pass" : "fail"}  ${check.argv.join(" ")}`);
-    if (status.issues.length) console.log("Open scaffold for logs, agent follow-up or a new review.");
+    if (status.issues.length) console.log("Open scaffold tui --last for logs, agent follow-up or a new review.");
   }
   if (!options.last && status.outcome === "needs-attention") process.exitCode = 1;
 }

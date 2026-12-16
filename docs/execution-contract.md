@@ -29,6 +29,8 @@ export default workflow("review", ReviewInput, async (run, input) => {
 
 `run.exec(id, { workspace, target?, argv })` returns an exit code and references to stdout and stderr. A command exit is observed data. A transport failure requires reconciliation before the caller can know the process outcome.
 
+`run.json(id, { argv, output, field?, workspace?, agentRef? })` requires a successful command and validates its JSON value against the workflow schema. Stdout is limited to 1 MiB and the recorded value to 256 KiB. A top-level field selection happens on the worker before Temporal receives the result. A command without a workspace runs in its own empty worker directory. A linked session reference is passed intact to `agents resume` when the operator asks to talk.
+
 ## Placement
 
 The default target names the run's home and default compute location. Each run records the bundle digest, dependency lock digest, target bindings, and input revision. Workers that accept this run must have its exact bundle and compatible dependencies. A named target binds a provider and connection settings. An SSH-accessible machine and a Docker engine on that machine can expose separate targets. Future VM and Kubernetes adapters use this same boundary.

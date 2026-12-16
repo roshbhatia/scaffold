@@ -1,14 +1,14 @@
 import { z } from "zod";
 import type { Client, WorkflowHandle } from "@temporalio/client";
-import { harness, name, queue, receipt, workspace } from "./protocol.js";
+import { agentRef, harness, name, queue, receipt, workspace } from "./protocol.js";
 import type { loadBundle } from "./bundle.js";
 
 const stepSchema = z.object({
   guidance: z.array(receipt).optional(),
   kind: z.enum(["exec", "agent"]).optional(), harness: harness.optional(),
-  id: name, attempt: z.number().int().positive(), target: name, workspace,
+  id: name, attempt: z.number().int().positive(), target: name, workspace: workspace.optional(),
   phase: z.enum(["sending", "running", "unknown", "failed", "done"]),
-  execution: z.string().optional(), session: z.string().optional(), error: z.string().optional(),
+  exitCode: z.number().int().optional(), agentRef: agentRef.optional(), execution: z.string().optional(), session: z.string().optional(), error: z.string().optional(),
 }).passthrough();
 export type RunStep = z.infer<typeof stepSchema>;
 export const statuses = ["RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TERMINATED", "TIMED_OUT", "CONTINUED_AS_NEW", "PAUSED"] as const;
@@ -50,7 +50,7 @@ export async function inspectRun(handle: WorkflowHandle) {
       .map(([, value]) => z.object({ index: z.number(), step: stepSchema }).parse(value))
       .sort((a, b) => a.index - b.index).map(record => record.step)
     : z.array(stepSchema).parse(await handle.query("inspect"));
-  return { workflowId: description.workflowId, runId: description.runId, status: description.status.name, steps };
+  return { workflowId: description.workflowId, runId: description.runId, title: String(memo["scaffold.title"] ?? description.workflowId), status: description.status.name, steps };
 }
 
 export async function guideStep(handle: WorkflowHandle, step: RunStep, text: string) {

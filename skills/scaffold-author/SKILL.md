@@ -1,12 +1,14 @@
 ---
 name: scaffold-author
-description: Write and bundle a TypeScript multi-agent workflow for the scaffold Temporal runtime. Use for a new workflow or a revision to its steps, placement, or data handoffs.
+description: Author or change a durable TypeScript workflow for Scaffold when named steps need persisted results, retry, or replay across worker restarts.
 ---
 
-Import `workflow` and `z` from `scaffold`. Export one default definition. Validate the submission with an input schema. Give each invocation of `run.agent` or `run.exec` a stable, unique step ID. Pass validated data between steps and use ordinary TypeScript branching or `Promise.all` for control flow.
+Start with the decision that needs to survive interruption. Give each command or model call a unique step ID. Use TypeScript to sequence steps, branch on recorded results or join independent steps. Export a default `workflow(name, inputSchema, body)` and import `workflow` and `z` from `scaffold`. The workflow body replays, so put process launches, filesystem reads and model calls behind step APIs.
 
-Use a configured repository alias and full Git commit for every workspace. Each attempt opens a separate checkout. A step that needs another step's findings accepts them as input. Command stdout and stderr are target-local artifact references.
+Use `run.exec` for commands that report an exit code. Its `stdout` and `stderr` fields are paths to artifacts on the target. Check the exit code before starting dependent work. Use `run.json(id, { argv, output, field? })` for machine-readable stdout. The output schema validates the value before a dependent step runs. Select one top-level `field` to retain only that value in history. The worker keeps raw stdout and stderr. Pass `agentRef` to a command operating on a native `agents` session so the operator can resume that exact reference. Use `run.agent` when the step needs a model and give it a result schema. Pass the validated value to subsequent steps.
 
-Let steps inherit the submission target unless a worker needs different compute. A target override must appear in the submission's target list, and its worker must load the same bundle. Keep model calls, file access and subprocesses inside activities. The workflow body is replayed.
+Omit the workspace for a controller command such as `agents review REF --json` or `ere --host HOST exec RUNNER -- ...`. It runs in a private directory on the worker. Each explicit workspace binds a repository alias and full commit ID. Commands normally run in a detached checkout of that commit. Use `inWorktree: true` when the command needs the real checkout, for example to query the session for that directory or use installed dependencies. That command sees live files and can modify them.
 
-Build the source with `node dist/cli.js build SOURCE.ts BUNDLE.json`. Retain the exact emitted bundle for its workers and history replay. The review example in the repository shows two independent harnesses and a synthesis step.
+Compose sysinit tools at the worker that owns them. Pass options and values as separate argv entries. `agents sessions --host local --repo . --json` scopes discovery to the local checkout. Ere executes an argv in its own workspace with `ere --host HOST exec RUNNER -- COMMAND ARGS...`. Keep the host and runner explicit. Verify the guest revision when it matters to the result. A local commit pin does not attest to files on another machine.
+
+Use `scaffold start ./workflow.ts --input input.json` to exercise a workflow. For manually placed workers, use `scaffold build ./workflow.ts bundle.json` and retain that exact bundle for replay. Keep task creation, terminal focus, new agents and handoffs within the user's requested scope.

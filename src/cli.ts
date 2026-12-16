@@ -2,8 +2,10 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readFile, writeFile } from "node:fs/promises";
+import { json } from "node:stream/consumers";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { Client } from "@temporalio/client";
 import { historyToJSON } from "@temporalio/common/proto-utils";
@@ -17,7 +19,7 @@ import { guideStep, inspectRun, listRuns, startRun } from "./runs.js";
 import { reviewCommand } from "./review.js";
 import { dashboard } from "./dashboard.js";
 import { talk } from "./conversation.js";
-import { loadConfig } from "./storage.js";
+import { loadConfig, save } from "./storage.js";
 import { name } from "./protocol.js";
 
 const opts = {
@@ -28,7 +30,7 @@ const opts = {
   status: { type: "string" }, limit: { type: "string" }, json: { type: "boolean" },
   targets: { type: "string" }, id: { type: "string" }, run: { type: "string" },
 } as const;
-const { values, positionals } = parseArgs({ options: opts, allowPositionals: true });
+const { values: options, positionals } = parseArgs({ options: opts, allowPositionals: true });
 const [action = process.stdin.isTTY && process.stdout.isTTY ? "tui" : "help", file, extra, generation] = positionals;
 function needed(value: string | undefined, label: string) {
   if (!value) throw Error("Missing " + label);
@@ -37,12 +39,13 @@ function needed(value: string | undefined, label: string) {
 function print(value: unknown) {
   process.stdout.write(JSON.stringify(value) + "\n");
 }
-async function main() {
+async function main(values = options) {
   if (values.help || action === "help" || !action) {
     console.log([
-      "scaffold                          Open the run dashboard",
+      "scaffold                          Browse durable workflow runs",
+      "scaffold tui [ID] [--run RUN_ID]  Open a run by ID, or use --last for the branch review",
       "scaffold review [--base REF] [--agent --provider NAME] [--last|--again] [--detach] [--json]",
-      "scaffold start [EXAMPLE|WORKFLOW.ts] [--repo PATH] [--input FILE] [--config FILE] [--detach]",
+      "scaffold start [EXAMPLE|WORKFLOW.ts] [--repo PATH] [--input FILE|-] [--config FILE] [--detach]",
       "scaffold examples                 List bundled workflows",
       "scaffold list [--status RUNNING] [--limit N] [--json]",
       "scaffold tui [--config FILE]      Browse runs and act on a step",
@@ -62,6 +65,17 @@ async function main() {
       "scaffold history WORKFLOW_ID HISTORY.json [--run RUN_ID]",
       "scaffold replay BUNDLE.json HISTORY.json",
     ].join("\n"));
+    return;
+  }
+  if ((action === "start" || action === "run") && values.input === "-") {
+    const input = await json(process.stdin);
+    // A detached worker has no stdin. It acknowledges the run after reading this private input.
+    const dir = await mkdtemp(join(tmpdir(), "scaffold-input-"));
+    try {
+      const path = join(dir, "input.json");
+      await save(path, input);
+      await main({ ...values, input: path });
+    } finally { await rm(dir, { recursive: true, force: true }); }
     return;
   }
   if (action === "start") Runtime.install({ logger: new DefaultLogger("WARN") });
@@ -101,7 +115,7 @@ async function main() {
   try {
     const client = new Client({ connection, namespace });
     if (action === "review") return await reviewCommand(client, values);
-    if (action === "tui") return await dashboard(client, values.config);
+    if (action === "tui") return await dashboard(client, values.config, file, values.run, values.last);
     if (action === "start") return print(await startLocal(client, file ?? "check-commit", values));
     if (action === "list") {
       const runs = await listRuns(client, values.status, Number(values.limit ?? 50));

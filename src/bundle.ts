@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -23,7 +23,8 @@ async function lock() {
 export async function prepare(source: string, destination: string) {
   const root = resolve(process.env.SCAFFOLD_HOME ?? ".scaffold");
   await mkdir(root, { recursive: true });
-  const tmp = await mkdtemp(join(root, "bundle-"));
+  // Temporal and webpack must address the generated in-memory entrypoint by the same absolute path.
+  const tmp = await mkdtemp(join(await realpath(root), "bundle-"));
   try {
     await symlink(fileURLToPath(new URL("../node_modules", import.meta.url)), join(tmp, "node_modules"), "dir");
     const definition = join(tmp, "definition.cjs");

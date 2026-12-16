@@ -19,7 +19,7 @@ import { hasCode, loadConfig, save } from "./storage.js";
 const git = promisify(execFile);
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const localState = resolve(process.env.SCAFFOLD_HOME ?? ".scaffold");
-export const examples = ["check-commit", "package-info", "review", "verify-chart-update"];
+export const examples = ["check-commit", "package-info", "verify-session", "review", "verify-chart-update"];
 
 export async function connect(startLocalServer: boolean) {
   const options = await connectionOptions();
@@ -65,8 +65,12 @@ export async function startLocal(client: Client, source: string, options: {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const configPath = resolve(options.config ?? join(dir, "worker.json"));
   if (!options.config) {
-    const repo = (await git("git", ["-C", resolve(options.repo ?? "."), "rev-parse", "--show-toplevel"])).stdout.trim();
-    await save(configPath, { target: "local-" + workflowId.slice(0, 8), state: join(dir, "state"), repositories: { example: repo },
+    const repo = await git("git", ["-C", resolve(options.repo ?? "."), "rev-parse", "--show-toplevel"])
+      .then(result => result.stdout.trim(), error => {
+        if (options.repo || !options.input) throw error;
+        return undefined;
+      });
+    await save(configPath, { target: "local-" + workflowId.slice(0, 8), state: join(dir, "state"), repositories: repo ? { example: repo } : {},
       harnesses: ["strands"], strandsAsk: { provider: options.provider, model: options.model } });
   }
   const config = await loadConfig(configPath);
@@ -87,7 +91,7 @@ export async function startLocal(client: Client, source: string, options: {
     return await worker.runUntil(async () => {
       const run = await startRun(client, bundle, input, config.target, options.targets?.split(",") ?? [], workflowId);
       process.send?.(run);
-      console.error(`${bundle.title}  ${run.workflowId}\nWorker configuration: ${configPath}\nOpen scaffold in another terminal to follow the run.`);
+      console.error(`${bundle.title}  ${run.workflowId}\nWorker configuration: ${configPath}\nOpen scaffold tui ${run.workflowId} to follow the run.`);
       return client.workflow.getHandle(run.workflowId, run.runId).result();
     });
   } finally { await native.close(); }

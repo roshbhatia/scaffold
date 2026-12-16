@@ -8,9 +8,12 @@ export const workspace = z.object({
 export type Workspace = z.infer<typeof workspace>;
 export const harness = z.enum(["claude", "opencode", "strands"]);
 export type Harness = z.infer<typeof harness>;
+export const agentRef = z.string().regex(/^(?:session|pane|provider)\/[^\s]/, "Expected a ref from agents sessions");
 export const execSpec = z.object({
-  kind: z.literal("exec"), workspace, inWorktree: z.boolean().optional(), argv: z.array(z.string()).min(1),
-});
+  kind: z.literal("exec"), workspace: workspace.optional(), inWorktree: z.boolean().optional(), argv: z.array(z.string()).min(1),
+  agentRef: agentRef.optional(),
+  json: z.object({ field: z.string().min(1).optional() }).optional(),
+}).refine(op => !op.inWorktree || op.workspace, "inWorktree requires a bound workspace");
 export const agentSpec = z.object({
   kind: z.literal("agent"), workspace, harness, prompt: z.string().min(1),
   input: z.json().optional(), skill: name.optional(), schema: z.record(z.string(), z.unknown()),
@@ -32,10 +35,12 @@ export interface Step {
   id: string;
   attempt: number;
   target: string;
-  workspace: Workspace;
+  workspace?: Workspace;
   phase: Phase;
   execution?: string;
   session?: string;
+  agentRef?: string;
+  exitCode?: number;
   error?: string;
 }
 export interface Observation {
