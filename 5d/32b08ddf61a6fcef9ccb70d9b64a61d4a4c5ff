@@ -1,0 +1,55 @@
+skills/scaffold-author/SKILL.md
+  s_b6ff76dba87e3f::t_a34e125904da44 1-12
+examples/review.ts
+  s_b6ff76dba87e3f::t_a34e125904da44 1
+test/devbox.test.mjs
+  s_b6ff76dba87e3f::t_a34e125904da44 12
+skills/scaffold-operate/SKILL.md
+  s_b6ff76dba87e3f::t_a34e125904da44 1-12
+src/protocol.ts
+  s_b6ff76dba87e3f::t_a34e125904da44 61
+src/devbox.ts
+  s_b6ff76dba87e3f::t_a34e125904da44 20
+README.md
+  s_b6ff76dba87e3f::t_a34e125904da44 1,13-14,22,32,35-36,39,42,51,54,63,80-81,83,85,94-95,110,112
+  s_b6ff76dba87e3f::t_17743e66802c8a 98
+src/cli.ts
+  s_b6ff76dba87e3f::t_a34e125904da44 33-40
+.gitignore
+  s_b6ff76dba87e3f::t_a34e125904da44 4
+verification/check.nix
+  s_b6ff76dba87e3f::t_a34e125904da44 2
+tsconfig.json
+  s_b6ff76dba87e3f::t_a34e125904da44 4
+examples/verify-chart-update.ts
+  s_b6ff76dba87e3f::t_a34e125904da44 1
+docs/qualification.md
+  s_b6ff76dba87e3f::t_a34e125904da44 20
+  s_b6ff76dba87e3f::t_172a66c933dc74 12
+src/bundle.ts
+  s_b6ff76dba87e3f::t_a34e125904da44 24,29,33,51-55
+test/runtime.test.mjs
+  s_b6ff76dba87e3f::t_a34e125904da44 17,65,83,161
+test/activities.test.mjs
+  s_b6ff76dba87e3f::t_a34e125904da44 12,44
+package.json
+  s_b6ff76dba87e3f::t_a34e125904da44 2,13
+package-lock.json
+  s_b6ff76dba87e3f::t_5467a3f64e4768 2,8,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5d32b08ddf61a6fcef9ccb70d9b64a61d4a4c5ff",
+  "prompts": {},
+  "sessions": {
+    "s_b6ff76dba87e3f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27fc4-2b66-7b02-9590-081981661841",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
