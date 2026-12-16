@@ -58,26 +58,31 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     const repo = join(dir, "example");
     await mkdir(repo);
     await exec("git", ["init", "-q", repo]);
-    await writeFile(join(repo, "probe.txt"), "cerulean\n");
+    await writeFile(join(repo, "probe.txt"), "cerulean\n17\n");
     await exec("git", ["-C", repo, "add", "probe.txt"]);
     await exec("git", ["-C", repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"]);
     const revision = (await exec("git", ["-C", repo, "rev-parse", "HEAD"])).stdout.trim();
     const native = process.env.CODEMODE_TEST_HARNESS;
     if (native) assert.ok(["claude", "opencode", "strands"].includes(native));
-    const nativeStep = native ? `
-      const word = await run.agent("native", { workspace, harness: ${JSON.stringify(native)}, prompt: "Read probe.txt. Return the single word in the file.", output: z.string() });
-      if (word !== "cerulean") throw Error("Unexpected native output");
-    ` : "";
+    const body = native ? `
+      const harness = ${JSON.stringify(native)};
+      const [color, number] = await Promise.all([
+        run.agent("changes", { workspace, harness, prompt: "Read probe.txt and return the word from the first line.", output: z.string() }),
+        run.agent("callers", { workspace, harness, target: "second", prompt: "Read probe.txt and return the integer on its second line.", output: z.number().int() }),
+      ]);
+      return run.agent("summary", { workspace, harness, input: { color, number }, prompt: "Join the provided color and number with one hyphen. Return that string.", output: z.string() });
+    ` : `
+      const [a, b] = await Promise.all([
+        run.exec("changes", { workspace, argv: ["git", "rev-parse", "HEAD"] }),
+        run.exec("callers", { workspace, target: "second", argv: ["git", "rev-parse", "HEAD"] }),
+      ]);
+      return run.exec("summary", { workspace, argv: ["echo", a.stdout, b.stdout] });
+    `;
     await writeFile(input, JSON.stringify({ repo: "example", revision }));
     await writeFile(source, `
       import { workflow, z } from "codemode";
       export default workflow("integration", z.object({repo: z.string(), revision: z.string()}), async (run, workspace) => {
-        const [a,b] = await Promise.all([
-          run.exec("changes", { workspace, argv: ["git", "rev-parse", "HEAD"] }),
-          run.exec("callers", { workspace, target: "second", argv: ["git", "rev-parse", "HEAD"] }),
-        ]);
-        ${nativeStep}
-        return run.exec("summary", { workspace, argv: ["echo", a.stdout, b.stdout] });
+        ${body}
       });
     `);
     const configs = {};
@@ -94,7 +99,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     assert.equal(digest, built.digest);
     // Leave the second queue unpolled until the first reviewer commits its result.
     let first;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < (native ? 180 : 40); i++) {
       const entries = await readdir(join(dir, "local")).catch(() => []);
       if (entries.length) {
         const observation = await readFile(join(dir, "local", entries[0], "result.json"), "utf8").catch(() => "");
@@ -132,15 +137,20 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     second = worker("second");
     await Promise.all([1, 2].map(() => command("retry", workflowId, "callers", "1", "--run", runId)));
     const output = await command("result", workflowId, "--run", runId);
-    assert.equal(output.exitCode, 0);
+    if (native) assert.equal(output, "cerulean-17");
+    else assert.equal(output.exitCode, 0);
     const status = await command("inspect", workflowId, "--run", runId);
     assert.equal(status.status, "COMPLETED");
     assert.deepEqual(status.steps.map(s => [s.id, s.target, s.attempt, s.phase]), [
       ["changes", "local", 1, "done"], ["callers", "second", 2, "done"],
-      ...(native ? [["native", "local", 1, "done"]] : []), ["summary", "local", 1, "done"],
+      ["summary", "local", 1, "done"],
     ]);
-    assert.equal((await readFile(join(dir, "local", first, "stdout"), "utf8")).trim(), revision);
-    assert.equal((await readdir(join(dir, "local"))).length, native ? 3 : 2);
+    if (!native) assert.equal((await readFile(join(dir, "local", first, "stdout"), "utf8")).trim(), revision);
+    if (native === "claude" || native === "opencode") {
+      assert.ok(status.steps.every(step => typeof step.session === "string"));
+      assert.equal(new Set(status.steps.map(step => step.session)).size, 3);
+    }
+    assert.equal((await readdir(join(dir, "local"))).length, 2);
     assert.equal((await readdir(join(dir, "second"))).length, 2);
     const history = join(dir, "history.json");
     await command("history", workflowId, history, "--run", runId);

@@ -78,6 +78,6 @@ nix develop --command npm ci
 nix develop --command npm test
 ```
 
-The tests start an isolated persistent Temporal service, interrupt a worker, restart the service, complete a mixed-target run, and replay its exported history with the service stopped. The mixed-target fixture uses two local workers. To qualify a configured native harness against a synthetic Git repository, run `CODEMODE_TEST_HARNESS=claude nix develop --command npm test` or substitute `opencode` or `strands`. This mode invokes a real model. A live devbox needs separate qualification. [Formal verification](verification/README.md)
+The tests start an isolated persistent Temporal service, interrupt a worker, restart the service, complete a mixed-target run, and replay its exported history with the service stopped. The mixed-target fixture uses two local workers. To qualify a configured native harness against a synthetic Git repository, run `CODEMODE_TEST_HARNESS=claude nix develop --command npm test` or substitute `opencode` or `strands`. This mode invokes a real model. [Qualification matrix](docs/qualification.md) · [Formal verification](verification/README.md)
 
 The repository also includes skills for [authoring workflows](skills/codemode-author/SKILL.md) and [operating runs](skills/codemode-operate/SKILL.md).
