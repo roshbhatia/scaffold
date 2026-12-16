@@ -1,0 +1,23 @@
+README.md
+  s_58a95a8abf8598::t_ebe6cf6fcb0ad8 3
+skills/scaffold-author/SKILL.md
+  s_58a95a8abf8598::t_6019721769d57e 3,6-7
+skills/scaffold-operate/SKILL.md
+  s_58a95a8abf8598::t_caddb146ab4ed6 3,8-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "89f130fb1bb01962da04a50c92ff41c4f33ad816",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
