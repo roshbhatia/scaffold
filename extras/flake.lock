@@ -1,0 +1,63 @@
+{
+  "nodes": {
+    "ask": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "provider-spec": "provider-spec"
+      },
+      "locked": {
+        "lastModified": 1796334974,
+        "narHash": "sha256-Mc44GSxhcz6FpF1DEYYMliml0C8HaBalUYUZIWczMlw=",
+        "owner": "roshbhatia",
+        "repo": "ask",
+        "rev": "f21aa596de6a592b66952a36661084bda73fbe9e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "roshbhatia",
+        "repo": "ask",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796090349,
+        "narHash": "sha256-5srci57zsJ5GoJXaLjCpxTUI/D8FJTt+uDCcC4gMcC0=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "478c8314389ef60a6286b825d8ab363ab62f73bd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "provider-spec": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1788907976,
+        "narHash": "sha256-o0eerxlZdatjXkv1DB5WtXD15u0e00I3R9gtxIjnj5M=",
+        "owner": "roshbhatia",
+        "repo": "provider-spec",
+        "rev": "7a141d5bce35a4f65cdc08b10e575932b45d2707",
+        "type": "github"
+      },
+      "original": {
+        "owner": "roshbhatia",
+        "ref": "v1.0.0",
+        "repo": "provider-spec",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "ask": "ask"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

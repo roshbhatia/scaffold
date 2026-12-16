@@ -2,6 +2,8 @@
 
 Write a multi-agent workflow as a TypeScript function. Temporal records its steps. Named workers run agent sessions and commands in target-local checkouts. A run chooses its default target and each step can select another registered worker. [Execution contract](docs/execution-contract.md)
 
+Start with the [runnable examples](examples/README.md). Strands workers can install [optional model providers](extras/README.md) separately.
+
 ## Run locally
 
 Enter the shell, install the locked dependencies, and build the CLI.
