@@ -1,0 +1,53 @@
+src/protocol.ts
+  s_58a95a8abf8598::t_ae22f4cd089351 9
+examples/README.md
+  s_58a95a8abf8598::t_e0c2b2338a3e5c 8
+src/conversation.ts
+  s_58a95a8abf8598::t_ae22f4cd089351 58
+src/sdk.ts
+  s_58a95a8abf8598::t_ae22f4cd089351 51-52
+test/codex.test.mjs
+  s_58a95a8abf8598::t_a9ea2434e2dd20 1-24
+examples/codex-review/workflow.ts
+  s_58a95a8abf8598::t_e0c2b2338a3e5c 1-12
+test/runtime.test.mjs
+  s_58a95a8abf8598::t_ae22f4cd089351 68,166
+src/agents.ts
+  s_58a95a8abf8598::t_ae22f4cd089351 19-26,38,43,48
+  s_58a95a8abf8598::t_32bddb09d1e033 27-37,39-42,44-47
+  s_58a95a8abf8598::t_761257a9f9a33b 69-70
+src/local.ts
+  s_58a95a8abf8598::t_ae22f4cd089351 74
+examples/codex-review/README.md
+  s_58a95a8abf8598::t_e0c2b2338a3e5c 1-10
+README.md
+  s_58a95a8abf8598::t_ad28295d7e784c 51,53
+docs/operations.md
+  s_58a95a8abf8598::t_79dd115bcac834 37-38
+docs/qualification.md
+  s_58a95a8abf8598::t_bcef4218a6e154 16,46-48
+package-lock.json
+  s_58a95a8abf8598::t_5a9a2642847978 12,1575-1708
+package.json
+  s_58a95a8abf8598::t_ff31100ab2c23a 24
+src/dashboard.ts
+  s_58a95a8abf8598::t_3120f47a24bd8e 49-50
+tui/dashboard.mjs
+  s_58a95a8abf8598::t_312986dd0275b1 43,86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "17a92fa1ccf943eabf649cab0092fd842628a251",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
