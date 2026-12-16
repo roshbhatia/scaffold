@@ -56,6 +56,35 @@ node dist/cli.js devbox-worker BOX .codemode/review.json --config .codemode/box.
 
 Use the returned execution ID with `devbox logs BOX EXEC_ID`. Keep the target's state directory on persistent storage outside the deployment directory. A detached worker can outlive its submitting shell. Stopping the devbox stops its processes. Select the devbox target at submission to run the whole workflow there. For a mixed run, start both workers with the same bundle, add the box target to `--targets`, and set `secondTarget` in the example input.
 
+### Verify a chart update
+
+[The chart update workflow](examples/verify-chart-update.ts) runs a command against a candidate commit, reads the pinned Helm package on a selected target, and asks Claude to inspect the upstream templates. The command returns its exit status and target-local log references. The reviewer returns findings with template paths.
+
+Bind the candidate repository on the home worker. Bind a Git snapshot of the unpacked public chart to the same upstream alias and revision on both workers. The package worker needs Helm on its path. Save the input as `.codemode/input.json`. Set `check` to the command you want to run in a clean checkout.
+
+```json
+{
+  "candidate": { "repo": "candidate", "revision": "<candidate commit ID>" },
+  "check": ["git", "diff", "--check", "HEAD^", "HEAD"],
+  "upstream": { "repo": "upstream", "revision": "<upstream snapshot commit ID>" },
+  "chart": "reloader",
+  "repositoryUrl": "https://stakater.github.io/stakater-charts",
+  "version": "2.2.21",
+  "packageTarget": "box"
+}
+```
+
+Build the bundle, deploy it to both workers, then submit it with the package target enabled.
+
+```sh
+node dist/cli.js build examples/verify-chart-update.ts .codemode/chart.json
+node dist/cli.js devbox-worker BOX .codemode/chart.json --config .codemode/box.json --directory /absolute/devbox/deployments
+# In another shell, keep the home worker running.
+node dist/cli.js worker .codemode/chart.json --config .codemode/local.json
+# From the submitting shell:
+node dist/cli.js run .codemode/chart.json --input .codemode/input.json --target local --targets box
+```
+
 ## Inspect and recover
 
 Inspection reads the last recorded step state from Temporal even when the worker is offline. Each step records its target, requested revision, phase, attempt and known execution reference. A successful command returns its exit code and references of the form `target/attempt-key/stdout` and `target/attempt-key/stderr`. Read the files under that target's state directory. Agent results are validated against the author's schema before the workflow uses them.
