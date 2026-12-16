@@ -1,0 +1,39 @@
+src/sdk.ts
+  s_b6ff76dba87e3f::t_7f8a829d077c44 79
+skills/codemode-operate/SKILL.md
+  s_b6ff76dba87e3f::t_9c7205ed556ab5 1-12
+src/activities.ts
+  s_b6ff76dba87e3f::t_7f8a829d077c44 51,53-61,68,70-77,79
+skills/codemode-author/SKILL.md
+  s_b6ff76dba87e3f::t_9c7205ed556ab5 1-12
+src/agents.ts
+  s_b6ff76dba87e3f::t_7f8a829d077c44 7,10-12,29,37,39,41,43-48,50-55
+src/runner.ts
+  s_b6ff76dba87e3f::t_7f8a829d077c44 5,24,46
+src/storage.ts
+  s_b6ff76dba87e3f::t_7f8a829d077c44 14
+src/opencode.ts
+  s_b6ff76dba87e3f::t_7f8a829d077c44 1-30
+README.md
+  s_b6ff76dba87e3f::t_e657c816d1301a 39,82-83
+test/activities.test.mjs
+  s_b6ff76dba87e3f::t_700fc8991a907b 39-72
+test/runtime.test.mjs
+  s_b6ff76dba87e3f::t_cde225f9ceac6a 4,11,58-70,79,86,111-130,136-137,140-141,147-150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "25d715935ff0c930db5cd2e40201699f87f67411",
+  "prompts": {},
+  "sessions": {
+    "s_b6ff76dba87e3f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27fc4-2b66-7b02-9590-081981661841",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
