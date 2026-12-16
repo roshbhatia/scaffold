@@ -1,0 +1,45 @@
+README.md
+  s_58a95a8abf8598::t_e61977b8f41d2d 8
+  s_58a95a8abf8598::t_6c5a27c30d6ea8 14
+src/protocol.ts
+  s_58a95a8abf8598::t_d10fbd3b993d83 11
+skills/scaffold-operate/SKILL.md
+  s_58a95a8abf8598::t_ee8454a4627478 3,6,8,10,12
+src/cli.ts
+  s_58a95a8abf8598::t_6c5a27c30d6ea8 17
+extras/flake.nix
+  s_58a95a8abf8598::t_d10fbd3b993d83 2,7-11
+src/conversation.ts
+  s_58a95a8abf8598::t_d10fbd3b993d83 14-21
+skills/scaffold-author/SKILL.md
+  s_58a95a8abf8598::t_ee8454a4627478 6,8,10,12
+tui/dashboard.mjs
+  s_58a95a8abf8598::t_d10fbd3b993d83 40
+extras/README.md
+  s_58a95a8abf8598::t_d10fbd3b993d83 1,25-29
+  s_58a95a8abf8598::t_7f268628fb638f 30
+src/local.ts
+  s_58a95a8abf8598::t_d10fbd3b993d83 22
+test/command.test.mjs
+  s_58a95a8abf8598::t_ee8454a4627478 35,39-49,51
+docs/execution-contract.md
+  s_58a95a8abf8598::t_d10fbd3b993d83 32
+extras/agents-session/default.nix
+  s_58a95a8abf8598::t_d10fbd3b993d83 1-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f0981209a097764aa9c0e6f18f6a6aa8f7fc2205",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
