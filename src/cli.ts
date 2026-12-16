@@ -14,7 +14,7 @@ import { z } from "zod";
 import { prepare, loadBundle } from "./bundle.js";
 import { startDevboxWorker } from "./devbox.js";
 import { connectionOptions } from "./connection.js";
-import { attemptDirectory, connect, createWorker, examples, startDetached, startLocal } from "./local.js";
+import { attemptDirectory, connect, createWorker, startDetached, startLocal } from "./local.js";
 import { guideStep, inspectRun, listRuns, startRun } from "./runs.js";
 import { reviewCommand } from "./review.js";
 import { dashboard } from "./dashboard.js";
@@ -46,7 +46,6 @@ async function main(values = options) {
       "scaffold tui [ID] [--run RUN_ID]  Open a run by ID, or use --last for the branch review",
       "scaffold review [--base REF] [--agent --provider NAME] [--last|--again] [--detach] [--json]",
       "scaffold start [EXAMPLE|WORKFLOW.ts] [--repo PATH] [--input FILE|-] [--config FILE] [--detach]",
-      "scaffold examples                 List bundled workflows",
       "scaffold list [--status RUNNING] [--limit N] [--json]",
       "scaffold tui [--config FILE]      Browse runs and act on a step",
       "scaffold talk ID STEP [--config FILE] [--run RUN_ID]",
@@ -86,7 +85,6 @@ async function main(values = options) {
     }
     return print(await startDetached(args));
   }
-  if (action === "examples") { console.log(examples.join("\n")); return; }
   if (!["list", "tui", "start", "review"].includes(action)) needed(file, "workflow, bundle or ID");
   if (action === "build") return print(await prepare(file, needed(extra, "bundle destination")));
   if (action === "devbox-worker") return print(await startDevboxWorker(file, needed(extra, "bundle"), needed(values.config, "--config"), needed(values.directory, "--directory")));

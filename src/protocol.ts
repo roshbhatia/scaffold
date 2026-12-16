@@ -8,7 +8,7 @@ export const workspace = z.object({
 export type Workspace = z.infer<typeof workspace>;
 export const harness = z.enum(["claude", "opencode", "strands"]);
 export type Harness = z.infer<typeof harness>;
-export const agentRef = z.string().regex(/^(?:session|pane|provider)\/[^\s]/, "Expected a ref from agents sessions");
+export const agentRef = z.string().min(1);
 export const execSpec = z.object({
   kind: z.literal("exec"), workspace: workspace.optional(), inWorktree: z.boolean().optional(), argv: z.array(z.string()).min(1),
   agentRef: agentRef.optional(),

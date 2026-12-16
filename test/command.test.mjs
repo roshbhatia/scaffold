@@ -32,15 +32,21 @@ test("JSON command records the selected field and leaves full stdout with its wo
   assert.equal(operation.safeParse({ kind: "exec", argv: ["true"], inWorktree: true }).success, false);
 });
 
-test("talk sends an external session ref to the owning agents command intact", async t => {
+test("talk sends an external session ref to the configured opener intact", async t => {
   const dir = await mkdtemp(join(tmpdir(), "scaffold-session-"));
   t.after(() => rm(dir, { force: true, recursive: true }));
   const output = join(dir, "args");
-  await writeFile(join(dir, "agents"), '#!/usr/bin/env node\nrequire("fs").writeFileSync(' + JSON.stringify(output) + ', JSON.stringify(process.argv.slice(2)))', { mode: 0o700 });
-  const previous = process.env.PATH;
-  process.env.PATH = dir + ":" + previous;
-  t.after(() => { process.env.PATH = previous; });
-  const ref = "provider/devbox/box/codex/native%2Fsession";
+  await writeFile(join(dir, "custom-opener"), '#!/usr/bin/env node\nrequire("fs").writeFileSync(' + JSON.stringify(output) + ', JSON.stringify(process.argv.slice(2)))', { mode: 0o700 });
+  const previous = process.env.SCAFFOLD_SESSION_OPENER;
+  t.after(() => {
+    if (previous === undefined) delete process.env.SCAFFOLD_SESSION_OPENER;
+    else process.env.SCAFFOLD_SESSION_OPENER = previous;
+  });
+  const ref = "thread with spaces/123";
+  assert.ok(operation.safeParse({ kind: "exec", argv: ["true"], agentRef: ref }).success);
+  process.env.SCAFFOLD_SESSION_OPENER = join(dir, "missing");
+  await assert.rejects(talk("workflow", { agentRef: ref }), /install a session opener/);
+  process.env.SCAFFOLD_SESSION_OPENER = join(dir, "custom-opener");
   await talk("workflow", { agentRef: ref });
-  assert.deepEqual(JSON.parse(await readFile(output)), ["resume", ref]);
+  assert.deepEqual(JSON.parse(await readFile(output)), [ref]);
 });

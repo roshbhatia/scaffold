@@ -5,39 +5,13 @@ Scaffold runs TypeScript workflows that need to remember which steps finished. A
 Install from this checkout with `nix profile add .`. Run a workflow in the foreground to get its result, or add `--detach` to get IDs for a later inspection.
 
 ```sh
+scaffold start check-commit       # check HEAD in the current Git repository
 scaffold start ./workflow.ts --input input.json
 scaffold                         # browse workflow runs
 scaffold tui WORKFLOW_ID          # open one run
 ```
 
-Pipe JSON into `--input -` to submit from another command. This also works with `--detach`.
-
-### Compose with sysinit
-
-Start with the command that does the work. To talk to one agent, use `agents resume REF`. To run a check in an existing sandbox, use `ere --host HOST exec RUNNER -- COMMAND`. Introduce a workflow when someone needs to coordinate several agents or when a later step needs a recorded result.
-
-The [verify-session workflow](examples/verify-session/) reads a revision from an existing conversation using `agents review REF --json`. Ere runs the supplied check inside the selected sandbox when its HEAD matches. Scaffold records the outcome and retains the native session reference for follow-up.
-
-| What you need | Owner |
-| --- | --- |
-| Track work and its acceptance criteria | Taskwarrior |
-| Select a checkout | `sy` |
-| Schedule a task-linked command | `task-queue submit --task UUID --cwd CHECKOUT -- scaffold start ...` |
-| Operate a local harness graph, approve its stages, and retain its artifacts | Orc |
-| Run a durable TypeScript workflow across workers and replay its recorded steps | Scaffold and Temporal |
-| Run an argv in a persistent sandbox | `ere --host HOST exec RUNNER -- COMMAND ...` |
-| Inspect a native conversation, attach its terminal, or resume it | `agents review REF`, `agents attach REF`, `agents resume REF` |
-
-Orc and Scaffold both execute graphs. Give each graph one owner for dependencies, retries and completion. Use Orc when an orchestrator delegates to a child, waits for its report and asks a reviewer to approve the next stage. Use Scaffold when an unattended check needs to resume from a completed step after a worker restarts. If both apply, keep the approval in Orc and pass the approved input once. From the checkout that owns a commit-check artifact, run the following pipeline.
-
-```sh
-orc get artifact "$artifact" --scope "$PWD" --raw |
-  scaffold start check-commit --repo "$PWD" --input -
-```
-
-The foreground pipeline exits when the check finishes. Queue that form when the queue attempt should report the check’s outcome. With `--detach`, the caller finishes at submission and Temporal tracks completion. Publish a result back to Orc only when another stage consumes it. See the [Orc handoff example](examples/orc-handoff/).
-
-Use `run.exec` for an exit code and log paths. Use `run.json` for a value that another step needs. A command without a workspace runs in a private directory on the worker. Set `field` to record one top-level JSON field in Temporal. The worker retains the original stdout locally. Set `agentRef` on a command tied to a native session to expose it in inspection and the TUI.
+Pipe JSON into `--input -` to submit from another command. This also works with `--detach`. Browse the [examples](examples/) for runnable workflows and instructions.
 
 ### Review a branch
 
@@ -62,7 +36,6 @@ Use `scaffold review --agent` or press **a** to add a reviewer. Scaffold uses th
 | --- | --- |
 | `scaffold review --last --json` | Read the last review for this worktree and branch. |
 | `scaffold review --again --detach` | Reuse the last review settings and continue working. |
-| `scaffold examples` | List the bundled workflows. Each has its own [directory and instructions](examples/README.md). |
 | `scaffold start check-commit --repo ../my-project --detach` | Check another repository’s HEAD and return the run IDs immediately. |
 | `scaffold list --status running` | Find active workflows. Pipe the output for JSON or pass `--json`. |
 | `scaffold inspect ID` | See each recorded step, worker, phase, and attempt. |

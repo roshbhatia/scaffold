@@ -1,11 +1,14 @@
 {
-  description = "Optional Ask providers for Scaffold workers";
+  description = "Optional providers for Scaffold workers";
 
   inputs.ask.url = "github:roshbhatia/ask";
 
   outputs = { ask, ... }: {
-    packages = builtins.mapAttrs (_: packages:
-      { inherit (packages) ask; } // packages.extras.providers
+    packages = builtins.mapAttrs (system: packages:
+      {
+        inherit (packages) ask;
+        agents-session = ask.inputs.nixpkgs.legacyPackages.${system}.callPackage ./agents-session {};
+      } // packages.extras.providers
     ) ask.packages;
   };
 }

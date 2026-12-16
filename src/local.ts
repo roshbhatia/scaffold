@@ -19,7 +19,7 @@ import { hasCode, loadConfig, save } from "./storage.js";
 const git = promisify(execFile);
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export const localState = resolve(process.env.SCAFFOLD_HOME ?? ".scaffold");
-export const examples = ["check-commit", "package-info", "verify-session", "review", "verify-chart-update"];
+const examples = ["check-commit", "package-info", "review", "verify-chart-update"];
 
 export async function connect(startLocalServer: boolean) {
   const options = await connectionOptions();

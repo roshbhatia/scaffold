@@ -37,7 +37,7 @@ function hints() {
     const step = selected();
     const keys = screen.branchReview ? ["n rerun branch review", "a agent review"] : [];
     if (step?.kind === "exec") keys.push("l logs");
-    if (step?.agentRef) keys.push("t resume in agents");
+    if (step?.agentRef) keys.push("t open session");
     else if (step && step.kind !== "exec") keys.push("t talk");
     if (screen.status === "RUNNING") {
       if (step?.kind === "agent" && step.phase === "running") keys.push("g guide");

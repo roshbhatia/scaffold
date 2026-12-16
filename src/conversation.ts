@@ -11,7 +11,14 @@ import type { RunStep } from "./runs.js";
 import { hasCode, save, type Config } from "./storage.js";
 
 export async function talk(workflowId: string, step: RunStep, configPath?: string) {
-  if (step.agentRef) return interactive("agents", ["resume", step.agentRef]);
+  if (step.agentRef) {
+    const opener = process.env.SCAFFOLD_SESSION_OPENER || "scaffold-open-session";
+    try { return await interactive(opener, [step.agentRef]); }
+    catch (error) {
+      if (hasCode(error, "ENOENT")) throw Error(`Session ${step.agentRef}: install a session opener or set SCAFFOLD_SESSION_OPENER to its executable.`);
+      throw error;
+    }
+  }
   const dir = await attemptDirectory(workflowId, step, configPath);
   const { op: raw, config }: { op: unknown; config: Config } = JSON.parse(await readFile(join(dir, "request.json"), "utf8"));
   const op = operation.parse(raw);
