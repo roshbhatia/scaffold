@@ -1,0 +1,25 @@
+examples/package-tag/workflow.ts
+  s_58a95a8abf8598::t_26632dffd78cc0 1-19
+examples/README.md
+  s_58a95a8abf8598::t_26632dffd78cc0 7
+README.md
+  s_58a95a8abf8598::t_26632dffd78cc0 14
+examples/package-tag/README.md
+  s_58a95a8abf8598::t_26632dffd78cc0 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7825c10029cd5ef637e7ce2e484a0fc64100d800",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
