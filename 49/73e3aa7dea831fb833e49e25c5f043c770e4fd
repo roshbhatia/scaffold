@@ -1,0 +1,51 @@
+src/storage.ts
+  s_b6ff76dba87e3f::t_a71456dd1f22f1 1-34
+examples/review.ts
+  s_b6ff76dba87e3f::t_421c678faa4493 1-21
+src/protocol.ts
+  s_b6ff76dba87e3f::t_a46c6ce985b70a 1-62
+src/bundle.ts
+  s_b6ff76dba87e3f::t_0f46e1589a8553 1-52
+src/cli.ts
+  s_b6ff76dba87e3f::t_0f46e1589a8553 1-9,11-15,17-32,34-43,45-102,104-111
+  s_b6ff76dba87e3f::t_a4264027b5c0ee 10,16,33,44
+tsconfig.json
+  s_b6ff76dba87e3f::t_a46c6ce985b70a 1-3,5-8
+test/runtime.test.mjs
+  s_b6ff76dba87e3f::t_421c678faa4493 1-122
+package.json
+  s_b6ff76dba87e3f::t_6a3a155906cdc4 1-17,21,32,36-37
+  s_b6ff76dba87e3f::t_2c4ebbe69591c0 24
+src/sdk.ts
+  s_b6ff76dba87e3f::t_42493d36ff8f79 1-92,95-126
+src/devbox.ts
+  s_b6ff76dba87e3f::t_a4264027b5c0ee 1-39
+README.md
+  s_b6ff76dba87e3f::t_cbe5e6e024cfe5 1-82
+src/runner.ts
+  s_b6ff76dba87e3f::t_4358ea95d77cfa 1-47
+src/activities.ts
+  s_b6ff76dba87e3f::t_a71456dd1f22f1 1-66
+package-lock.json
+  s_b6ff76dba87e3f::t_1760dd8819b8b1 1-4738
+src/agents.ts
+  s_b6ff76dba87e3f::t_032e0514fc9c40 1-59
+test/activities.test.mjs
+  s_b6ff76dba87e3f::t_9e8a7d69b7c90d 1-38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4973e3aa7dea831fb833e49e25c5f043c770e4fd",
+  "prompts": {},
+  "sessions": {
+    "s_b6ff76dba87e3f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27fc4-2b66-7b02-9590-081981661841",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
