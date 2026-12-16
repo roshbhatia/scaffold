@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext",
-    "strict": true, "incremental": true, "tsBuildInfoFile": ".codemode/tsbuildinfo", "declaration": true, "outDir": "dist", "rootDir": "src",
+    "strict": true, "incremental": true, "tsBuildInfoFile": ".scaffold/tsbuildinfo", "declaration": true, "outDir": "dist", "rootDir": "src",
     "esModuleInterop": true, "types": ["node"]
   },
   "include": ["src/**/*.ts"]

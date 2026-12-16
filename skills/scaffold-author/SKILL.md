@@ -1,9 +1,9 @@
 ---
-name: codemode-author
-description: Write and bundle a TypeScript multi-agent workflow for the codemode Temporal runtime. Use for a new workflow or a revision to its steps, placement, or data handoffs.
+name: scaffold-author
+description: Write and bundle a TypeScript multi-agent workflow for the scaffold Temporal runtime. Use for a new workflow or a revision to its steps, placement, or data handoffs.
 ---
 
-Import `workflow` and `z` from `codemode`. Export one default definition. Validate the submission with an input schema. Give each invocation of `run.agent` or `run.exec` a stable, unique step ID. Pass validated data between steps and use ordinary TypeScript branching or `Promise.all` for control flow.
+Import `workflow` and `z` from `scaffold`. Export one default definition. Validate the submission with an input schema. Give each invocation of `run.agent` or `run.exec` a stable, unique step ID. Pass validated data between steps and use ordinary TypeScript branching or `Promise.all` for control flow.
 
 Use a configured repository alias and full Git commit for every workspace. Each attempt opens a separate checkout. A step that needs another step's findings accepts them as input. Command stdout and stderr are target-local artifact references.
 

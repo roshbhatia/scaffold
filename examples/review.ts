@@ -1,4 +1,4 @@
-import { workflow, z } from "codemode";
+import { workflow, z } from "scaffold";
 
 const findings = z.array(z.object({ path: z.string(), finding: z.string() }));
 const input = z.object({ repo: z.string(), revision: z.string(), secondTarget: z.string().optional() });

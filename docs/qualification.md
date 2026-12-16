@@ -9,7 +9,7 @@ The current release candidate has local recovery coverage and live Namespace com
 | Worker and service restart | The integration test uses a real SQLite-backed Temporal development service. It kills the home worker, inspects recorded state, restarts the service, and resumes the same execution on its pinned bundle. |
 | Target routing and retry | Two target queues use separate state directories. The second worker encounters a confirmed preparation failure. Duplicate retry signals advance that reviewer once. A successful reviewer keeps its original attempt. |
 | Offline replay | After stopping both workers and the service, replay succeeds with the original bundle and detects a deliberately incompatible workflow. |
-| Namespace transport | On December 16, 2026, two parallel Helm command steps completed on a private Linux amd64 Namespace devbox. A mixed run applied candidate updates locally, checked the public archives on the box and rendered both previews locally. Both histories replayed with their original bundle. |
+| Namespace transport | On December 16, 2026, two parallel Helm command steps completed on a private Linux amd64 Namespace devbox. A mixed run applied candidate updates locally, checked the public archives on the box and rendered both previews locally. Both histories replayed with their original bundle. An in-flight Helm step also survived replacement of the devbox worker with the renamed runtime. It finished on attempt one with its original execution reference, and its exported history replayed. |
 | Production Temporal service | Development persistence and recovery are exercised locally. Qualification on the operator's service also needs its endpoint, namespace, and authentication. |
 
 Run the automated suite with `nix develop --command npm test`. Run `nix flake check` for the bounded TLA+ safety check and the two diagnostic cases. The three native harnesses have separate qualification because their authentication, session APIs and model access differ.
@@ -17,7 +17,7 @@ Run the automated suite with `nix develop --command npm test`. Run `nix flake ch
 The opt-in command below uses the selected real harness on two target queues and passes both validated results to a third agent. It creates a temporary Git repository containing synthetic data. It invokes the model configured for that harness.
 
 ```sh
-CODEMODE_TEST_HARNESS=claude nix develop --command npm test
+SCAFFOLD_TEST_HARNESS=claude nix develop --command npm test
 ```
 
 The local Claude qualification on December 16, 2026 produced three distinct native session references. The first two sessions returned the string `cerulean` and the integer `17`. The synthesis session received those values and returned `cerulean-17`. Only the deliberately failed reviewer advanced to attempt two. The recorded result and original sessions remained inspectable.

@@ -21,15 +21,16 @@ async function lock() {
   return hash(await readFile(new URL("../package-lock.json", import.meta.url)));
 }
 export async function prepare(source: string, destination: string) {
-  const root = fileURLToPath(new URL("../.codemode", import.meta.url));
+  const root = fileURLToPath(new URL("../.scaffold", import.meta.url));
   await mkdir(root, { recursive: true });
   const tmp = await mkdtemp(join(root, "bundle-"));
   try {
     const definition = join(tmp, "definition.cjs");
+    const sdk = fileURLToPath(new URL("./sdk.js", import.meta.url));
     await build({
       entryPoints: [resolve(source)], outfile: definition, bundle: true,
       platform: "node", target: "node22", format: "cjs", external: ["@temporalio/*"],
-      alias: { codemode: fileURLToPath(new URL("./sdk.js", import.meta.url)) },
+      alias: { scaffold: sdk, codemode: sdk },
     });
     const spec = require(definition).default;
     const title = name.parse(spec.title);
@@ -47,6 +48,10 @@ export async function prepare(source: string, destination: string) {
 }
 export async function loadBundle(path: string) {
   const data = archive.parse(JSON.parse(await readFile(path, "utf8")));
-  if (data.lock !== await lock()) throw Error("Workflow bundle requires a different dependency lock");
+  const installed = await lock();
+  // This release changed only the root package name and bin in the lockfile.
+  const matchesBeforeRename = installed === "732b694a6ef0e39a5dbe1c1fee4f5f471903ba99891bb902fc351bb63f4126dd"
+    && data.lock === "d263d3502494dc30d7b1b91a5a7d60caf79ef59c06bf1aebff0566a734775a98";
+  if (data.lock !== installed && !matchesBeforeRename) throw Error("Workflow bundle requires a different dependency lock");
   return { ...data, digest: hash(JSON.stringify(data)) };
 }

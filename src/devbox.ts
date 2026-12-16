@@ -17,7 +17,7 @@ export async function startDevboxWorker(box: string, bundlePath: string, configP
   if (!posix.isAbsolute(remoteRoot)) throw Error("The deployment directory must be an absolute path on the devbox");
   const bundle = await loadBundle(bundlePath);
   const config = await loadConfig(configPath);
-  const dir = await mkdtemp(join(tmpdir(), "codemode-upload-"));
+  const dir = await mkdtemp(join(tmpdir(), "scaffold-upload-"));
   const deployment = posix.join(remoteRoot, bundle.digest, randomUUID());
   const archive = join(dir, "worker.tar.gz");
   try {

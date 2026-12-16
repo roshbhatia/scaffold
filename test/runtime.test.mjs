@@ -14,7 +14,7 @@ const exec = promisify(execFile);
 const cli = resolve("dist/cli.js");
 
 test("CLI resumes a mixed-target run and replays the saved history offline", { timeout: 240000 }, async () => {
-  const dir = await mkdtemp(join(tmpdir(), "codemode-integration-"));
+  const dir = await mkdtemp(join(tmpdir(), "scaffold-integration-"));
   const port = createServer();
   port.listen(0, "127.0.0.1");
   await once(port, "listening");
@@ -62,7 +62,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     await exec("git", ["-C", repo, "add", "probe.txt"]);
     await exec("git", ["-C", repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"]);
     const revision = (await exec("git", ["-C", repo, "rev-parse", "HEAD"])).stdout.trim();
-    const native = process.env.CODEMODE_TEST_HARNESS;
+    const native = process.env.SCAFFOLD_TEST_HARNESS ?? process.env.CODEMODE_TEST_HARNESS;
     if (native) assert.ok(["claude", "opencode", "strands"].includes(native));
     const body = native ? `
       const harness = ${JSON.stringify(native)};
@@ -80,7 +80,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     `;
     await writeFile(input, JSON.stringify({ repo: "example", revision }));
     await writeFile(source, `
-      import { workflow, z } from "codemode";
+      import { workflow, z } from "scaffold";
       export default workflow("integration", z.object({repo: z.string(), revision: z.string()}), async (run, workspace) => {
         ${body}
       });
@@ -158,7 +158,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     await stop(server);
     assert.equal((await command("replay", bundle, history)).replayed, true);
     const incompatible = join(dir, "incompatible.json");
-    await writeFile(source, 'import {workflow,z} from "codemode"; export default workflow("other", z.unknown(), async () => "early return");');
+    await writeFile(source, 'import {workflow,z} from "scaffold"; export default workflow("other", z.unknown(), async () => "early return");');
     await command("build", source, incompatible);
     await assert.rejects(command("replay", incompatible, history), /[Nn]on.?determin|mismatch/i);
   } catch (error) {

@@ -9,7 +9,7 @@ import { activities } from "../dist/activities.js";
 import { directory } from "../dist/storage.js";
 
 test("reconciles an accepted launch and retains an unresolved reservation", async t => {
-  const state = await mkdtemp(join(tmpdir(), "codemode-activity-"));
+  const state = await mkdtemp(join(tmpdir(), "scaffold-activity-"));
   t.after(() => rm(state, { recursive: true, force: true }));
   const config = { target: "local", state, repositories: { example: process.cwd() }, harnesses: [], skills: {}, timeoutMs: 30000 };
   const request = {
@@ -41,7 +41,7 @@ test("observing a lost OpenCode reply reads the original session without sending
   const { createServer } = await import("node:http");
   const { once } = await import("node:events");
   const { writeFile } = await import("node:fs/promises");
-  const state = await mkdtemp(join(tmpdir(), "codemode-reconcile-"));
+  const state = await mkdtemp(join(tmpdir(), "scaffold-reconcile-"));
   t.after(() => rm(state, { recursive: true, force: true }));
   const requests = [];
   let terminal = false;

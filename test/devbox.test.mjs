@@ -9,7 +9,7 @@ import test from "node:test";
 
 const exec = promisify(execFile);
 test("devbox deployment stages the runtime and returns the detached worker reference", async t => {
-  const dir = await mkdtemp(join(tmpdir(), "codemode-devbox-"));
+  const dir = await mkdtemp(join(tmpdir(), "scaffold-devbox-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const fixture = join(dir, "devbox");
   await writeFile(fixture, `#!/usr/bin/env node

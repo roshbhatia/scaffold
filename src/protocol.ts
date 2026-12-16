@@ -58,5 +58,6 @@ export interface Invocation {
   digest: string;
 }
 export function queue(digest: string, target: string) {
+  // Existing workflow histories route activities to this queue prefix.
   return `codemode.${digest}.${name.parse(target)}`;
 }

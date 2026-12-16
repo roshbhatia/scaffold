@@ -14,6 +14,7 @@ import { loadConfig } from "./storage.js";
 import { name, queue, type Invocation } from "./protocol.js";
 
 const opts = {
+  help: { type: "boolean", short: "h" },
   directory: { type: "string" }, config: { type: "string" }, input: { type: "string" }, target: { type: "string" },
   targets: { type: "string" }, id: { type: "string" }, run: { type: "string" },
 } as const;
@@ -27,16 +28,16 @@ function print(value: unknown) {
   process.stdout.write(JSON.stringify(value) + "\n");
 }
 async function main() {
-  if (action === "help" || !action) {
+  if (values.help || action === "help" || !action) {
     console.log([
-      "codemode build WORKFLOW.ts BUNDLE.json",
-      "codemode worker BUNDLE.json --config TARGET.json",
-      "codemode devbox-worker BOX BUNDLE.json --config TARGET.json --directory REMOTE_DIR",
-      "codemode run BUNDLE.json --input INPUT.json --target NAME [--targets NAME,NAME] [--id ID]",
-      "codemode inspect|result WORKFLOW_ID [--run RUN_ID]",
-      "codemode retry WORKFLOW_ID STEP ATTEMPT [--run RUN_ID]",
-      "codemode history WORKFLOW_ID HISTORY.json [--run RUN_ID]",
-      "codemode replay BUNDLE.json HISTORY.json",
+      "scaffold build WORKFLOW.ts BUNDLE.json",
+      "scaffold worker BUNDLE.json --config TARGET.json",
+      "scaffold devbox-worker BOX BUNDLE.json --config TARGET.json --directory REMOTE_DIR",
+      "scaffold run BUNDLE.json --input INPUT.json --target NAME [--targets NAME,NAME] [--id ID]",
+      "scaffold inspect|result WORKFLOW_ID [--run RUN_ID]",
+      "scaffold retry WORKFLOW_ID STEP ATTEMPT [--run RUN_ID]",
+      "scaffold history WORKFLOW_ID HISTORY.json [--run RUN_ID]",
+      "scaffold replay BUNDLE.json HISTORY.json",
     ].join("\n"));
     return;
   }

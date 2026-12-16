@@ -1,4 +1,4 @@
-import { workflow, z } from "codemode";
+import { workflow, z } from "scaffold";
 
 const workspace = z.object({
   repo: z.string(),

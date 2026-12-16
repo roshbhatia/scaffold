@@ -1,6 +1,7 @@
 .sysinit/
 node_modules/
 dist/
+.scaffold/
 .codemode/
 states/
 result

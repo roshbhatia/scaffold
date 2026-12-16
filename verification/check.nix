@@ -1,5 +1,5 @@
 { runCommand, tlaplus }:
-runCommand "codemode-workflow-model" { nativeBuildInputs = [ tlaplus ]; } ''
+runCommand "scaffold-workflow-model" { nativeBuildInputs = [ tlaplus ]; } ''
   cp -R ${./.} model
   chmod -R u+w model
   cd model

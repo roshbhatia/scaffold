@@ -1,6 +1,6 @@
 ---
-name: codemode-operate
-description: Submit, inspect, retry, and replay a codemode workflow, or start a compatible local or Namespace worker.
+name: scaffold-operate
+description: Submit, inspect, retry, and replay a scaffold workflow, or start a compatible local or Namespace worker.
 ---
 
 Resolve the Temporal address and namespace, bundle, target configuration and input. Start a worker with the exact bundle on each selected target. An existing Namespace box can receive the bundle and runtime through `devbox-worker`. Retain its detached execution reference for provider logs.
