@@ -6,7 +6,7 @@ export const workspace = z.object({
   revision: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
 });
 export type Workspace = z.infer<typeof workspace>;
-export const harness = z.enum(["claude", "opencode", "strands"]);
+export const harness = z.enum(["claude", "codex", "opencode", "strands"]);
 export type Harness = z.infer<typeof harness>;
 export const agentRef = z.string().min(1);
 export const execSpec = z.object({

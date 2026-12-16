@@ -40,7 +40,7 @@ function hints() {
     if (step?.agentRef) keys.push("t open session");
     else if (step && step.kind !== "exec") keys.push("t talk");
     if (screen.status === "RUNNING") {
-      if (step?.kind === "agent" && step.phase === "running") keys.push("g guide");
+      if (step?.canGuide) keys.push("g guide");
       if (step?.phase === "failed") keys.push("r retry");
       keys.push("c cancel");
     }
@@ -83,7 +83,7 @@ renderer.keyInput.on("keypress", async key => {
     paused = true; await renderer.suspend(); perform("talk");
   }
   if (screen.status !== "RUNNING") return;
-  if (k === "g" && step?.kind === "agent" && step.phase === "running") {
+  if (k === "g" && step?.canGuide) {
     guiding = step.value; input.visible = true; input.focus(); hints();
   }
   if (k === "c" || (k === "r" && step?.phase === "failed")) {

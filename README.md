@@ -48,9 +48,9 @@ The dashboard refreshes every two seconds. It shows observed steps as they appea
 
 ## Talk to or guide an agent
 
-Select an agent step and press **t**. Claude forks its recorded session. OpenCode forks its session for a separate conversation. New Strands runs save their message history on the worker so you can ask follow-ups with the original repository tools and provider. Enter `/exit` to leave a Strands conversation. Follow-ups leave the recorded workflow result intact.
+Select an agent step and press **t**. Claude and Codex fork their recorded sessions. OpenCode forks its session for a separate conversation. New Strands runs save their message history on the worker so you can ask follow-ups with the original repository tools and provider. Enter `/exit` to leave a Strands conversation. Follow-ups leave the recorded workflow result intact.
 
-To change an active step, press **g** or run `scaffold guide ID STEP "instruction"`. Use `scaffold guidance ID STEP` to see whether the attempt picked it up. Strands reads guidance before its next model call, Claude at tool completion or its stop hook, and OpenCode through its native steer inbox. Temporal routes the instruction to the selected worker and retains the receipt with that attempt. A step that finishes first can leave an instruction queued.
+To change an active step, press **g** or run `scaffold guide ID STEP "instruction"`. Use `scaffold guidance ID STEP` to see whether the attempt picked it up. Strands reads guidance before its next model call, Claude at tool completion or its stop hook, and OpenCode through its native steer inbox. Temporal routes the instruction to the selected worker and retains the receipt with that attempt. Codex SDK turns accept one prompt. Use **t** for a follow-up when the thread is recorded. A step that finishes first can leave an instruction queued.
 
 Logs and conversations live on the worker. Local runs launched with `start` remember their configuration. For a manually configured or remote worker, run the command on that target with `--config TARGET.json`. Run IDs, step status and results are available anywhere that can reach the same Temporal namespace.
 

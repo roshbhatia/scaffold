@@ -55,6 +55,7 @@ export async function talk(workflowId: string, step: RunStep, configPath?: strin
     return;
   }
   if (!step.session) throw Error("The worker has not recorded a native session for this attempt.");
+  if (op.harness === "codex") return interactive("codex", ["fork", step.session], cwd);
   const session = op.harness === "opencode" ? (await (await openCode(config)).session.fork({ sessionID: step.session })).id : step.session;
   const args = op.harness === "claude" ? ["--resume", session, "--fork-session"]
     : [...(config.opencodeUrl ? ["--server", config.opencodeUrl] : []), "--session", session];

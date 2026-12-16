@@ -13,7 +13,7 @@ Scaffold uses a persistent Temporal CLI service on the operator's machine for th
 | Local control plane and native OpenCode placement | With Temporal CLI running on the operator’s machine, the same bundle ran locally, entirely on a private Namespace devbox, and with one reviewer on the box. All three runs returned `cerulean-8` from three distinct native sessions and replayed offline. Both box placements completed on attempt one. In the local run the model returned a bare string for the summary. Only that step was retried, and its second response passed JSON validation. |
 | Namespace shutdown | Two commands each recorded one start on a private persistent Linux devbox. After the worker was paused, one command wrote its terminal result. The other was still running at shutdown. The next boot had a different Linux boot ID. With the same state directory and SQLite database, the worker recovered the saved result and completed its dependent step. The interrupted attempt remained `unknown` after a retry signal. Both commands retained their original execution references and single start markers. Both histories replayed offline. |
 
-Run the automated suite with `nix develop --command npm test`. Run `nix flake check` for the bounded TLA+ safety check and the two diagnostic cases. The three native harnesses have separate qualification because their authentication, session APIs and model access differ.
+Run the automated suite with `nix develop --command npm test`. Run `nix flake check` for the bounded TLA+ safety check and the two diagnostic cases. The native harnesses have separate qualification because their authentication, session APIs and model access differ.
 
 The opt-in command below uses the selected real harness on two target queues and passes both validated results to a third agent. It creates a temporary Git repository containing synthetic data. It invokes the model configured for that harness.
 
@@ -43,4 +43,6 @@ The local Strands run used Ask’s `fm` provider and returned `cerulean-17` afte
 
 On December 16, 2026, fresh Linux ARM64 and x86-64 runners installed `./extras#ask` and `./extras#opencode` into empty Nix profiles. Both ran [package-info.ts](../examples/package-info/workflow.ts) with OpenCode 2.4.1 and `opencode/mimo-v2.6-flash-free`. Each returned the name and version from its pinned Git fixture on the first Strands step attempt. The ARM64 worker used the operator’s Temporal service, where its result remained readable after the runner exited. The hosted x86-64 runner used a temporary service. [ARM64 run](https://github.com/roshbhatia/scaffold/actions/runs/49885782021/attempts/3) · [Hosted run](https://github.com/roshbhatia/scaffold/actions/runs/49885766805)
 
-The SDK’s direct Bedrock path and native Claude on Namespace still need live credentials for qualification.
+The Codex SDK passed the local integration test with three native threads. The test returned `cerulean-17` from typed string and integer inputs, retried the failed target once, and replayed the saved history offline. Run it with `SCAFFOLD_TEST_HARNESS=codex nix develop --command npm test` on a worker with Codex signed in.
+
+The Strands direct Bedrock path is unqualified. Native Claude on Namespace requires Claude authentication on the devbox.

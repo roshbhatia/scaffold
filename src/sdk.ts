@@ -48,6 +48,8 @@ export function workflow<I extends z.ZodType, R>(
         const step = steps.get(id);
         if (step?.kind !== "agent" || step.phase !== "running" || step.attempt !== attempt)
           throw ApplicationFailure.nonRetryable("Select a running agent attempt.");
+        if (step.harness === "codex")
+          throw ApplicationFailure.nonRetryable("The Codex SDK cannot steer an active turn. Use talk to fork its thread.");
         const worker = proxyActivities<Activities>({ taskQueue: queue(invocation.digest, step.target),
           scheduleToCloseTimeout: "15 seconds", retry: { maximumAttempts: 1 } });
         const info = workflowInfo();

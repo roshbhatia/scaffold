@@ -65,7 +65,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     await exec("git", ["-C", repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture"]);
     const revision = (await exec("git", ["-C", repo, "rev-parse", "HEAD"])).stdout.trim();
     const native = process.env.SCAFFOLD_TEST_HARNESS ?? process.env.CODEMODE_TEST_HARNESS;
-    if (native) assert.ok(["claude", "opencode", "strands"].includes(native));
+    if (native) assert.ok(["claude", "codex", "opencode", "strands"].includes(native));
     const body = native ? `
       const harness = ${JSON.stringify(native)};
       const [color, number] = await Promise.all([
@@ -163,7 +163,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
       ["summary", "local", 1, "done"],
     ]);
     if (!native) assert.equal((await readFile(join(dir, "local", first, "stdout"), "utf8")).trim(), revision);
-    if (native === "claude" || native === "opencode") {
+    if (native === "claude" || native === "codex" || native === "opencode") {
       assert.ok(status.steps.every(step => typeof step.session === "string"));
       assert.equal(new Set(status.steps.map(step => step.session)).size, 3);
     }

@@ -34,6 +34,8 @@ node dist/cli.js worker .scaffold/review.json --config .scaffold/local.json
 
 In another shell, save `{"repo":"example","revision":"<full commit ID>"}` to `.scaffold/input.json` and submit the run. Each attempt materializes that commit in its own checkout. Configure the selected harnesses on the target before submitting work. Claude uses the Claude Agent SDK. OpenCode discovers the target-local v2 service and its authentication, or connects to an explicit `opencodeUrl`. The optional `opencodeModel` object selects a `providerID` and model `id`.
 
+For a native Codex step, set `harness: "codex"` in the workflow and include `"codex"` in a manually configured worker’s `harnesses`. The local `scaffold start` worker enables it by default. The TypeScript SDK invokes the worker’s signed-in `codex` on PATH, runs read-only in the pinned checkout and records the thread ID. The workflow validates its structured response. `scaffold talk` opens `codex fork` on that worker. See the [example](../examples/codex-review/) and [Codex SDK documentation](https://learn.chatgpt.com/docs/codex-sdk).
+
 Strands can list or read files from the selected Git revision. Add `"strands"` to the worker’s `harnesses` and `"strandsAsk": {}` to use the target’s configured Ask provider for model calls. Set `"strandsAsk": {"provider": "opencode", "model": "opencode/mimo-v2.6-flash-free"}` to select a specific installed provider and model. Run `ask provider list` on that target to see its choices. Ask owns manifest discovery and authentication through the selected provider. Strands executes its repository tools and validates the final answer. Omitting `strandsAsk` preserves the SDK’s Bedrock default.
 
 ```sh

@@ -71,7 +71,7 @@ export async function startLocal(client: Client, source: string, options: {
         return undefined;
       });
     await save(configPath, { target: "local-" + workflowId.slice(0, 8), state: join(dir, "state"), repositories: repo ? { example: repo } : {},
-      harnesses: ["strands"], strandsAsk: { provider: options.provider, model: options.model } });
+      harnesses: ["strands", "codex"], strandsAsk: { provider: options.provider, model: options.model } });
   }
   const config = await loadConfig(configPath);
   if (options.config) await save(join(dir, "worker.json"), config);

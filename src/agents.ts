@@ -16,6 +16,36 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
   const schema = { type: "object" as const, properties: { value: op.schema }, required: ["value"], additionalProperties: false };
   // A named object also lets providers return top-level arrays and scalars.
   const result = z.object({ value: z.unknown() });
+  if (op.harness === "codex") {
+    const { Codex } = await import("@openai/codex-sdk");
+    const thread = new Codex({ codexPathOverride: "codex" }).startThread({
+      workingDirectory: cwd, sandboxMode: "read-only", approvalPolicy: "never", threadSource: "scaffold",
+    });
+    const { events } = await thread.runStreamed(prompt, { outputSchema: schema, signal });
+    let answer: string | undefined;
+    let session: string | undefined;
+    let failure: string | undefined;
+    let completed = false;
+    try {
+      for await (const event of events) {
+        if (event.type === "thread.started") {
+          session = event.thread_id;
+          await onSession(session);
+        }
+        if (event.type === "item.completed" && event.item.type === "agent_message") answer = event.item.text;
+        if (event.type === "turn.failed") failure = event.error.message;
+        if (event.type === "turn.completed") completed = true;
+      }
+    } catch (error) {
+      if (failure) throw Error(failure);
+      if (session && !completed) throw new UnknownSubmission(String(error));
+      throw error;
+    }
+    if (failure) throw Error(failure);
+    if (!completed) throw new UnknownSubmission("Codex stream closed before a completed turn was recorded.");
+    if (!session || !answer) throw Error("Codex completed without a thread ID or a final response.");
+    return { result: result.parse(JSON.parse(answer)).value, session };
+  }
   if (op.harness === "claude") {
     const { query } = await import("@anthropic-ai/claude-agent-sdk");
     const controller = new AbortController();
@@ -36,7 +66,8 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
     for await (const message of stream) {
       if (message.type === "system" && message.subtype === "init") await onSession(message.session_id);
       if (message.type !== "result") continue;
-      if (message.subtype !== "success" || message.is_error) throw Error("Claude session ended: " + message.subtype);
+      if (message.subtype !== "success") throw Error("Claude session ended: " + (message.errors.join("; ") || message.subtype));
+      if (message.is_error) throw Error("Claude session failed: " + message.result);
       return { result: result.parse(message.structured_output).value, session: message.session_id };
     }
     throw Error("Claude session closed without a result");
