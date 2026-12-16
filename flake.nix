@@ -8,7 +8,21 @@
       systems = [ "aarch64-darwin" "x86_64-darwin" "aarch64-linux" "x86_64-linux" ];
       each = nixpkgs.lib.genAttrs systems;
     in {
-      packages = each (system: let pkgs = nixpkgs.legacyPackages.${system}; in {
+      packages = each (system: let
+        pkgs = nixpkgs.legacyPackages.${system};
+        dashboard = pkgs.buildNpmPackage {
+          pname = "scaffold-tui";
+          version = "0.1.0";
+          src = ./tui;
+          npmDeps = pkgs.importNpmLock { npmRoot = ./tui; };
+          npmConfigHook = pkgs.importNpmLock.npmConfigHook;
+          dontNpmBuild = true;
+          installPhase = ''
+            mkdir -p "$out"
+            cp -r dashboard.mjs node_modules "$out/"
+          '';
+        };
+      in {
         default = pkgs.buildNpmPackage {
           pname = "scaffold";
           version = (builtins.fromJSON (builtins.readFile ./package.json)).version;
@@ -20,12 +34,13 @@
           installPhase = ''
             runHook preInstall
             mkdir -p "$out/lib/scaffold" "$out/bin"
-            cp -r dist examples node_modules "$out/lib/scaffold/"
+            ln -s ${dashboard} "$out/lib/scaffold/tui"
+            cp -r dist examples workflows node_modules "$out/lib/scaffold/"
             cp ${./package.json} "$out/lib/scaffold/package.json"
             cp ${./package-lock.json} "$out/lib/scaffold/package-lock.json"
             makeBinaryWrapper ${pkgs.nodejs_22}/bin/node "$out/bin/scaffold" \
               --add-flags "$out/lib/scaffold/dist/cli.js" \
-              --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.temporal-cli ]}
+              --prefix PATH : ${pkgs.lib.makeBinPath [ pkgs.git pkgs.temporal-cli pkgs.bun ]}
             runHook postInstall
           '';
           meta.mainProgram = "scaffold";
@@ -35,7 +50,7 @@
         model = nixpkgs.legacyPackages.${system}.callPackage ./verification/check.nix {};
       });
       devShells = each (system: let pkgs = nixpkgs.legacyPackages.${system}; in {
-        default = pkgs.mkShell { packages = [ pkgs.nodejs_22 pkgs.temporal-cli pkgs.tlaplus ]; };
+        default = pkgs.mkShell { packages = [ pkgs.nodejs_22 pkgs.temporal-cli pkgs.tlaplus pkgs.bun ]; };
       });
     };
 }

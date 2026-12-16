@@ -1,6 +1,7 @@
 import { execFile, fork, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, stat } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -26,11 +27,13 @@ export async function connect(startLocalServer: boolean) {
   try {
     return await Connection.connect({ ...options, connectTimeout: "1s" });
   } catch (initialError) {
-    await mkdir(localState, { recursive: true });
-    const log = join(localState, "temporal.log");
+    const reuse = process.env.SCAFFOLD_HOME || await stat(join(localState, "temporal.db")).catch(() => undefined);
+    const serverDir = reuse ? localState : join(process.env.XDG_STATE_HOME ?? join(homedir(), ".local/state"), "scaffold");
+    await mkdir(serverDir, { recursive: true, mode: 0o700 });
+    const log = join(serverDir, "temporal.log");
     const fd = await open(log, "a", 0o600);
     try {
-      const child = spawn("temporal", ["server", "start-dev", "--ip", "127.0.0.1", "--db-filename", join(localState, "temporal.db")],
+      const child = spawn("temporal", ["server", "start-dev", "--ip", "127.0.0.1", "--db-filename", join(serverDir, "temporal.db")],
         { detached: true, stdio: ["ignore", fd.fd, fd.fd] });
       let failure: Error | undefined;
       child.on("error", err => { failure = err; });
@@ -94,7 +97,11 @@ export async function attemptDirectory(workflowId: string, step: { target: strin
   if (!step.execution || !/^[0-9a-f]{64}$/.test(step.execution)) throw Error("This step has no recorded execution yet.");
   const auto = /^[a-f0-9-]{36}$/.test(workflowId) ? join(localState, "runs", workflowId, "worker.json") : undefined;
   let path = configPath ?? auto ?? join(localState, "local.json");
-  if (!configPath && auto && !(await stat(auto).catch(() => undefined))) path = join(localState, "local.json");
+  if (!configPath && auto && !(await stat(auto).catch(() => undefined))) {
+    const dir = await git("git", ["rev-parse", "--absolute-git-dir"]).catch(() => undefined);
+    const worker = dir && join(dir.stdout.trim(), "scaffold", "runs", workflowId, "worker.json");
+    path = worker && await stat(worker).catch(() => undefined) ? worker : join(localState, "local.json");
+  }
   try {
     const config = await loadConfig(path);
     if (config.target !== step.target) throw Error("Select the worker configuration for target " + step.target + " with --config.");
@@ -106,14 +113,14 @@ export async function attemptDirectory(workflowId: string, step: { target: strin
 }
 
 // The worker keeps its own terminal-independent lifetime once Temporal accepts the run.
-export async function startDetached(args: string[]) {
-  const dir = join(localState, "logs");
+export async function startDetached(args: string[], stateDir = localState) {
+  const dir = join(stateDir, "logs");
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const log = join(dir, randomUUID() + ".log");
   const fd = await open(log, "wx", 0o600);
   try {
     const child = fork(fileURLToPath(new URL("./cli.js", import.meta.url)), ["start", ...args], {
-      detached: true, stdio: ["ignore", fd.fd, fd.fd, "ipc"],
+      detached: true, env: { ...process.env, SCAFFOLD_HOME: stateDir }, stdio: ["ignore", fd.fd, fd.fd, "ipc"],
     });
     return await new Promise<{ workflowId: string; runId: string }>((ok, fail) => {
       child.once("error", fail);

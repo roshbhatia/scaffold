@@ -1,0 +1,6 @@
+{
+  "name": "scaffold-tui",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@opentui/core": "0.9.18" }
+}

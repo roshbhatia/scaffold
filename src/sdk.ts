@@ -19,7 +19,7 @@ interface AgentOptions<S extends z.ZodType> extends Placement {
   output: S;
 }
 export interface Run {
-  exec(id: string, options: Placement & { argv: string[] }): Promise<ExecResult>;
+  exec(id: string, options: Placement & { argv: string[]; inWorktree?: boolean }): Promise<ExecResult>;
   agent<S extends z.ZodType>(id: string, options: AgentOptions<S>): Promise<z.output<S>>;
 }
 const inspect = defineQuery<Step[]>("inspect");

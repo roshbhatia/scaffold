@@ -90,6 +90,12 @@ export async function strandsTurn(config: Config, cwd: string, signal: AbortSign
     structuredOutputSchema: z.fromJSONSchema(schema),
     tools: [
       tool({
+        name: "git_diff", description: "Show changes from a base commit to HEAD. Set namesOnly to list changed files, or path to inspect one file.",
+        inputSchema: z.object({ base: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/), namesOnly: z.boolean().optional(), path: z.string().optional() }),
+        callback: async ({ base, namesOnly, path }) => (await git("git", ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv",
+          ...(namesOnly ? ["--name-status"] : []), base, "HEAD", "--", ...(path ? [path] : [])], options)).stdout,
+      }),
+      tool({
         name: "list_files", description: "List paths in the reviewed Git commit.",
         inputSchema: z.object({}), callback: async () =>
           (await git("git", ["ls-tree", "-r", "--name-only", "HEAD"], options)).stdout,

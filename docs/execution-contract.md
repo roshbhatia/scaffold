@@ -35,6 +35,8 @@ The default target names the run's home and default compute location. Each run r
 
 A workspace names a repository and full commit ID. The worker verifies the materialized revision. A one-off workflow's own source is bundled separately from the repository it inspects. When work modifies the checkout, remote consumers require an explicit patch, artifact, or snapshot. Plain filesystem paths are local to their owning target.
 
+The built-in branch review pins the patch and reviewer to a Git snapshot of the invoking worktree. Its optional repository command uses `inWorktree: true` to run in the bound checkout at the requested HEAD, with its installed dependencies. That command sees live files and has the same write access as a command launched there by the user.
+
 ## Recovery
 
 | Observation | Next action |

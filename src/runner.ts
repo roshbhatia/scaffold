@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { invoke, UnknownSubmission } from "./agents.js";
 import { pickUpGuidance } from "./guidance.js";
 import { operation } from "./protocol.js";
-import { save, type Config } from "./storage.js";
+import { hasCode, save, type Config } from "./storage.js";
 
 const dir = process.argv[2];
 const run = promisify(execFile);
@@ -14,10 +14,14 @@ async function main() {
   const op = operation.parse(request.op);
   const config: Config = request.config;
   const signal = AbortSignal.timeout(config.timeoutMs);
-  const cwd = join(dir, "workspace");
+  const inWorktree = op.kind === "exec" && op.inWorktree;
+  const repo = config.repositories[op.workspace.repo];
+  const cwd = inWorktree ? repo : join(dir, "workspace");
   await save(join(dir, "process.json"), { pid: process.pid });
-  await run("git", ["clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", config.repositories[op.workspace.repo], cwd], { signal });
-  await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", op.workspace.revision], { cwd, signal });
+  if (!inWorktree) {
+    await run("git", ["clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", config.repositories[op.workspace.repo], cwd], { signal });
+    await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", op.workspace.revision], { cwd, signal });
+  }
   const { stdout } = await run("git", ["rev-parse", "HEAD"], { cwd, signal });
   if (stdout.trim() !== op.workspace.revision) throw Error("Checkout revision mismatch");
   if (op.kind === "agent") {
@@ -35,6 +39,10 @@ async function main() {
     const exitCode = await new Promise<number>((ok, fail) => {
       child.once("error", fail);
       child.once("close", (code, reason) => code === null ? fail(Error("Command terminated by " + reason)) : ok(code));
+    }).catch(async error => {
+      if (!inWorktree || (!hasCode(error, "ENOENT") && !hasCode(error, "EACCES"))) throw error;
+      await err.writeFile(String(error) + "\n");
+      return hasCode(error, "ENOENT") ? 127 : 126;
     });
     const base = `${config.target}/${request.key}/`;
     return { phase: "done", result: { exitCode, stdout: base + "stdout", stderr: base + "stderr" } };

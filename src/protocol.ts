@@ -9,7 +9,7 @@ export type Workspace = z.infer<typeof workspace>;
 export const harness = z.enum(["claude", "opencode", "strands"]);
 export type Harness = z.infer<typeof harness>;
 export const execSpec = z.object({
-  kind: z.literal("exec"), workspace, argv: z.array(z.string()).min(1),
+  kind: z.literal("exec"), workspace, inWorktree: z.boolean().optional(), argv: z.array(z.string()).min(1),
 });
 export const agentSpec = z.object({
   kind: z.literal("agent"), workspace, harness, prompt: z.string().min(1),

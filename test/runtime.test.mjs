@@ -10,6 +10,8 @@ import test from "node:test";
 import { promisify } from "node:util";
 import { Client, Connection } from "@temporalio/client";
 
+import { verifyBranchReview } from "./branch-review.mjs";
+
 const exec = promisify(execFile);
 const cli = resolve("dist/cli.js");
 
@@ -170,6 +172,7 @@ test("CLI resumes a mixed-target run and replays the saved history offline", { t
     const history = join(dir, "history.json");
     await command("history", workflowId, history, "--run", runId);
     await Promise.all([stop(local), stop(second)]);
+    if (!native) await verifyBranchReview(dir, cli, env);
     await stop(server);
     assert.equal((await command("replay", bundle, history)).replayed, true);
     const incompatible = join(dir, "incompatible.json");

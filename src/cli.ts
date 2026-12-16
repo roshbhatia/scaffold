@@ -14,6 +14,7 @@ import { startDevboxWorker } from "./devbox.js";
 import { connectionOptions } from "./connection.js";
 import { attemptDirectory, connect, createWorker, examples, startDetached, startLocal } from "./local.js";
 import { guideStep, inspectRun, listRuns, startRun } from "./runs.js";
+import { reviewCommand } from "./review.js";
 import { dashboard } from "./dashboard.js";
 import { talk } from "./conversation.js";
 import { loadConfig } from "./storage.js";
@@ -22,6 +23,7 @@ import { name } from "./protocol.js";
 const opts = {
   help: { type: "boolean", short: "h" },
   directory: { type: "string" }, config: { type: "string" }, input: { type: "string" }, target: { type: "string" },
+  base: { type: "string" }, agent: { type: "boolean" }, last: { type: "boolean" }, again: { type: "boolean" },
   detach: { type: "boolean" }, repo: { type: "string" }, provider: { type: "string" }, model: { type: "string" },
   status: { type: "string" }, limit: { type: "string" }, json: { type: "boolean" },
   targets: { type: "string" }, id: { type: "string" }, run: { type: "string" },
@@ -39,6 +41,7 @@ async function main() {
   if (values.help || action === "help" || !action) {
     console.log([
       "scaffold                          Open the run dashboard",
+      "scaffold review [--base REF] [--agent --provider NAME] [--last|--again] [--detach] [--json]",
       "scaffold start [EXAMPLE|WORKFLOW.ts] [--repo PATH] [--input FILE] [--config FILE] [--detach]",
       "scaffold examples                 List bundled workflows",
       "scaffold list [--status RUNNING] [--limit N] [--json]",
@@ -70,7 +73,7 @@ async function main() {
     return print(await startDetached(args));
   }
   if (action === "examples") { console.log(examples.join("\n")); return; }
-  if (!["list", "tui", "start"].includes(action)) needed(file, "workflow, bundle or ID");
+  if (!["list", "tui", "start", "review"].includes(action)) needed(file, "workflow, bundle or ID");
   if (action === "build") return print(await prepare(file, needed(extra, "bundle destination")));
   if (action === "devbox-worker") return print(await startDevboxWorker(file, needed(extra, "bundle"), needed(values.config, "--config"), needed(values.directory, "--directory")));
   if (action === "replay") {
@@ -94,9 +97,10 @@ async function main() {
     return;
   }
 
-  const connection = await connect(action === "start" || action === "tui");
+  const connection = await connect(["start", "tui", "review"].includes(action));
   try {
     const client = new Client({ connection, namespace });
+    if (action === "review") return await reviewCommand(client, values);
     if (action === "tui") return await dashboard(client, values.config);
     if (action === "start") return print(await startLocal(client, file ?? "check-commit", values));
     if (action === "list") {
