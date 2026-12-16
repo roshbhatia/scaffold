@@ -17,4 +17,6 @@ For a conversation started outside Scaffold, use `agents sessions --repo . --jso
 
 For an existing branch review, `scaffold review --last --json` reads the saved result. Open it with `scaffold tui --last`. In that view, **l** shows logs, **n** reviews current edits and **t** opens the selected Scaffold agent. A fresh `scaffold review --agent` invokes the selected Ask provider.
 
+At an Orc handoff, keep the Orc workspace and artifact name alongside the Temporal workflow and run IDs. Read a detached execution with `scaffold result ID --run RUN_ID` before publishing its result. Use the original IDs to recover a submission. Orc owns its sessions and approvals, and a Scaffold cancellation acts on the Temporal execution.
+
 For offline replay, export `scaffold history ID FILE --run RUN_ID` and use `scaffold replay BUNDLE.json FILE` with the original bundle.

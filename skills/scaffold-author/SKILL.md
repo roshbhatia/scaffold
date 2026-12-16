@@ -11,4 +11,6 @@ Omit the workspace for a controller command such as `agents review REF --json` o
 
 Compose sysinit tools at the worker that owns them. Pass options and values as separate argv entries. `agents sessions --host local --repo . --json` scopes discovery to the local checkout. Ere executes an argv in its own workspace with `ere --host HOST exec RUNNER -- COMMAND ARGS...`. Keep the host and runner explicit. Verify the guest revision when it matters to the result. A local commit pin does not attest to files on another machine.
 
+For an Orc-owned graph, express stage dependencies, gates and retries in Orc. Cross into Scaffold when a separate workflow needs Temporal recovery or multiple workers. A named JSON artifact provides a handoff through `orc get artifact NAME --scope REPO --raw` and `scaffold start ... --input -`. For a task that only needs an Orc provider or a single queued command, use its native execution path.
+
 Use `scaffold start ./workflow.ts --input input.json` to exercise a workflow. For manually placed workers, use `scaffold build ./workflow.ts bundle.json` and retain that exact bundle for replay. Keep task creation, terminal focus, new agents and handoffs within the user's requested scope.

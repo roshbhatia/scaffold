@@ -14,7 +14,7 @@ Pipe JSON into `--input -` to submit from another command. This also works with 
 
 ### Compose with sysinit
 
-Use `agents center` for a cross-harness session view and `task-queue` for a single queued job. Scaffold adds value when a later step needs a recorded result from an earlier one.
+Start with the command that does the work. To talk to one agent, use `agents resume REF`. To run a check in an existing sandbox, use `ere --host HOST exec RUNNER -- COMMAND`. Introduce a workflow when someone needs to coordinate several agents or when a later step needs a recorded result.
 
 The [verify-session workflow](examples/verify-session/) reads a revision from an existing conversation using `agents review REF --json`. Ere runs the supplied check inside the selected sandbox when its HEAD matches. Scaffold records the outcome and retains the native session reference for follow-up.
 
@@ -23,9 +23,19 @@ The [verify-session workflow](examples/verify-session/) reads a revision from an
 | Track work and its acceptance criteria | Taskwarrior |
 | Select a checkout | `sy` |
 | Schedule a task-linked command | `task-queue submit --task UUID --cwd CHECKOUT -- scaffold start ...` |
-| Sequence steps, retain outcomes, retry or replay | Scaffold and Temporal |
+| Operate a local harness graph, approve its stages, and retain its artifacts | Orc |
+| Run a durable TypeScript workflow across workers and replay its recorded steps | Scaffold and Temporal |
 | Run an argv in a persistent sandbox | `ere --host HOST exec RUNNER -- COMMAND ...` |
 | Inspect a native conversation, attach its terminal, or resume it | `agents review REF`, `agents attach REF`, `agents resume REF` |
+
+Orc and Scaffold both execute graphs. Give each graph one owner for dependencies, retries and completion. Use Orc when an orchestrator delegates to a child, waits for its report and asks a reviewer to approve the next stage. Use Scaffold when an unattended check needs to resume from a completed step after a worker restarts. If both apply, keep the approval in Orc and pass the approved input once. From the checkout that owns a commit-check artifact, run the following pipeline.
+
+```sh
+orc get artifact "$artifact" --scope "$PWD" --raw |
+  scaffold start check-commit --repo "$PWD" --input -
+```
+
+The foreground pipeline exits when the check finishes. Queue that form when the queue attempt should report the check’s outcome. With `--detach`, the caller finishes at submission and Temporal tracks completion. Publish a result back to Orc only when another stage consumes it. See the [Orc handoff example](examples/orc-handoff/).
 
 Use `run.exec` for an exit code and log paths. Use `run.json` for a value that another step needs. A command without a workspace runs in a private directory on the worker. Set `field` to record one top-level JSON field in Temporal. The worker retains the original stdout locally. Set `agentRef` on a command tied to a native session to expose it in inspection and the TUI.
 
