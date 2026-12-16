@@ -11,7 +11,7 @@ scaffold                         # browse workflow runs
 scaffold tui WORKFLOW_ID          # open one run
 ```
 
-Pipe JSON into `--input -` to submit from another command. This also works with `--detach`. Browse the [examples](examples/) for runnable workflows and instructions.
+Pipe JSON into `--input -` to submit from another command. This also works with `--detach`. See [Check a package tag](examples/package-tag/) for a two-step program that reads a version from JSON and passes it to Git. Browse the [examples](examples/) for more runnable workflows.
 
 ### Review a branch
 
