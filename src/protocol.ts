@@ -1,0 +1,62 @@
+import { z } from "zod";
+
+export const name = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/);
+export const workspace = z.object({
+  repo: name,
+  revision: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
+});
+export type Workspace = z.infer<typeof workspace>;
+export const harness = z.enum(["claude", "opencode", "strands"]);
+export type Harness = z.infer<typeof harness>;
+export const execSpec = z.object({
+  kind: z.literal("exec"), workspace, argv: z.array(z.string()).min(1),
+});
+export const agentSpec = z.object({
+  kind: z.literal("agent"), workspace, harness, prompt: z.string().min(1),
+  input: z.json().optional(), skill: name.optional(), schema: z.record(z.string(), z.unknown()),
+});
+export const operation = z.discriminatedUnion("kind", [execSpec, agentSpec]);
+export type Operation = z.infer<typeof operation>;
+export interface ExecResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+export type Phase = "sending" | "running" | "unknown" | "failed" | "done";
+export interface Step {
+  id: string;
+  attempt: number;
+  target: string;
+  workspace: Workspace;
+  phase: Phase;
+  execution?: string;
+  session?: string;
+  error?: string;
+}
+export interface Observation {
+  phase: Phase;
+  result?: unknown;
+  session?: string;
+  error?: string;
+}
+export interface Request {
+  ns: string;
+  run: string;
+  id: string;
+  attempt: number;
+  target: string;
+  operation: Operation;
+}
+export interface Activities {
+  launch(request: Request): Promise<string>;
+  observe(request: Request): Promise<Observation>;
+}
+export interface Invocation {
+  input: unknown;
+  target: string;
+  targets: string[];
+  digest: string;
+}
+export function queue(digest: string, target: string) {
+  return `codemode.${digest}.${name.parse(target)}`;
+}

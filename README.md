@@ -1,0 +1,82 @@
+# codemode
+
+Write a multi-agent workflow as a TypeScript function. Temporal records its steps. Named workers run agent sessions and commands in target-local checkouts. A run chooses its default target and each step can select another registered worker. [Execution contract](docs/execution-contract.md)
+
+## Run locally
+
+Enter the shell, install the locked dependencies, and build the CLI.
+
+```sh
+nix develop
+npm ci
+npm run build
+mkdir -p .codemode
+temporal server start-dev --db-filename .codemode/temporal.db
+```
+
+Leave the development service running. In a second shell, create a target configuration. All paths are absolute and belong to the machine that runs the worker.
+
+```json
+{
+  "target": "local",
+  "state": "/absolute/persistent/codemode-state",
+  "repositories": { "example": "/absolute/path/to/repository" },
+  "harnesses": ["claude", "opencode"],
+  "opencodeUrl": "http://127.0.0.1:4096",
+  "skills": {
+    "review-change-groups": "/absolute/path/to/review-change-groups/SKILL.md",
+    "review-call-graph": "/absolute/path/to/review-call-graph/SKILL.md"
+  }
+}
+```
+
+Save it as `.codemode/local.json`. Build the example bundle and start a worker.
+
+```sh
+node dist/cli.js build examples/review.ts .codemode/review.json
+node dist/cli.js worker .codemode/review.json --config .codemode/local.json
+```
+
+In another shell, save `{"repo":"example","revision":"<full commit ID>"}` to `.codemode/input.json` and submit the run. Each attempt materializes that commit in its own checkout. Configure the selected harnesses on the target before submitting work.
+
+```sh
+node dist/cli.js run .codemode/review.json --input .codemode/input.json --target local
+node dist/cli.js inspect WORKFLOW_ID --run RUN_ID
+node dist/cli.js result WORKFLOW_ID --run RUN_ID
+```
+
+## Target placement
+
+Workers can run as native processes locally or on a VM, through an SSH session, or under a container or job supervisor. Each worker polls its target's Temporal queue. A target name must consistently identify the same durable state directory and repository bindings. The submitting machine and workers require access to the same Temporal address and namespace. Set `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TLS=1`, and, when applicable, `TEMPORAL_API_KEY` in the process environment.
+
+For an existing Linux Namespace devbox, configure the target paths, Node 22+, Git, npm, harness authentication and Temporal access on the box. Use its target name in `.codemode/box.json`. The following command transfers the built runtime, lockfile, workflow bundle and target configuration, installs dependencies on the box, and starts a detached worker.
+
+```sh
+node dist/cli.js devbox-worker BOX .codemode/review.json --config .codemode/box.json --directory /absolute/devbox/deployments
+```
+
+Use the returned execution ID with `devbox logs BOX EXEC_ID`. Keep the target's state directory on persistent storage outside the deployment directory. A detached worker can outlive its submitting shell. Stopping the devbox stops its processes. Select the devbox target at submission to run the whole workflow there. For a mixed run, start both workers with the same bundle, add the box target to `--targets`, and set `secondTarget` in the example input.
+
+## Inspect and recover
+
+Each step records its target, requested revision, phase, attempt and known execution reference. A successful command returns its exit code and references of the form `target/attempt-key/stdout` and `target/attempt-key/stderr`. Read the files under that target's state directory. Agent results are validated against the author's schema before the workflow uses them.
+
+```sh
+node dist/cli.js retry WORKFLOW_ID STEP FAILED_ATTEMPT --run RUN_ID
+node dist/cli.js history WORKFLOW_ID .codemode/history.json --run RUN_ID
+node dist/cli.js replay .codemode/review.json .codemode/history.json
+```
+
+A retry signal applies only to the identified failed attempt. An unknown launch waits for evidence on its original target. Offline replay uses the saved event history and workflow bundle. Retain both with the dependency lock for as long as the run needs to be replayable.
+
+Workflow source and command steps execute with the worker's authority. Use trusted workflow authors, isolate worker accounts or machines according to the commands they can run, and restrict access to Temporal and the worker state directory. Histories contain inputs and results. Supply credentials through the target environment. The local Temporal development server is for development and integration tests.
+
+## Verify
+
+```sh
+nix flake check
+nix develop --command npm ci
+nix develop --command npm test
+```
+
+The tests start an isolated persistent Temporal service, interrupt a worker, restart the service, complete a mixed-target run, and replay its exported history with the service stopped. The mixed-target fixture uses two local workers. A live devbox needs separate qualification. [Formal verification](verification/README.md)

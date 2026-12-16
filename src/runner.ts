@@ -1,0 +1,47 @@
+import { spawn, execFile } from "node:child_process";
+import { open, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { invoke } from "./agents.js";
+import { operation } from "./protocol.js";
+import { save, type Config } from "./storage.js";
+
+const dir = process.argv[2];
+const run = promisify(execFile);
+async function main() {
+  const request = JSON.parse(await readFile(join(dir, "request.json"), "utf8"));
+  const op = operation.parse(request.op);
+  const config: Config = request.config;
+  const signal = AbortSignal.timeout(config.timeoutMs);
+  const cwd = join(dir, "workspace");
+  await save(join(dir, "process.json"), { pid: process.pid });
+  await run("git", ["clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", config.repositories[op.workspace.repo], cwd], { signal });
+  await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", op.workspace.revision], { cwd, signal });
+  const { stdout } = await run("git", ["rev-parse", "HEAD"], { cwd, signal });
+  if (stdout.trim() !== op.workspace.revision) throw Error("Checkout revision mismatch");
+  if (op.kind === "agent") {
+    process.chdir(cwd);
+    const output = await invoke(op, config, cwd, signal);
+    if (Buffer.byteLength(JSON.stringify(output)) > 256 * 1024) throw Error("Agent output exceeds 256 KiB");
+    return { phase: "done", ...output };
+  }
+
+  const out = await open(join(dir, "stdout"), "wx", 0o600);
+  const err = await open(join(dir, "stderr"), "wx", 0o600);
+  try {
+    const child = spawn(op.argv[0], op.argv.slice(1), { cwd, stdio: ["ignore", out.fd, err.fd], signal, killSignal: "SIGKILL" });
+    const exitCode = await new Promise<number>((ok, fail) => {
+      child.once("error", fail);
+      child.once("close", (code, reason) => code === null ? fail(Error("Command terminated by " + reason)) : ok(code));
+    });
+    const base = `${config.target}/${request.key}/`;
+    return { phase: "done", result: { exitCode, stdout: base + "stdout", stderr: base + "stderr" } };
+  } finally {
+    await Promise.all([out.close(), err.close()]);
+  }
+}
+try {
+  await save(join(dir, "result.json"), await main());
+} catch (error) {
+  await save(join(dir, "result.json"), { phase: "failed", error: String(error).slice(0, 2000) });
+}

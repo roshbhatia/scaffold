@@ -1,0 +1,126 @@
+import { z } from "zod";
+import {
+  ApplicationFailure, condition, defineQuery, defineSignal, proxyActivities,
+  setHandler, sleep, workflowInfo, isCancellation,
+} from "@temporalio/workflow";
+import {
+  agentSpec, execSpec, name, queue, type Activities, type ExecResult, type Harness,
+  type Invocation, type Observation, type Operation, type Request, type Step, type Workspace,
+} from "./protocol.js";
+
+export { z };
+export type { ExecResult, Harness, Workspace };
+type Placement = { workspace: Workspace; target?: string };
+interface AgentOptions<S extends z.ZodType> extends Placement {
+  harness: Harness;
+  prompt: string;
+  input?: z.infer<ReturnType<typeof z.json>>;
+  skill?: string;
+  output: S;
+}
+export interface Run {
+  exec(id: string, options: Placement & { argv: string[] }): Promise<ExecResult>;
+  agent<S extends z.ZodType>(id: string, options: AgentOptions<S>): Promise<z.output<S>>;
+}
+const inspect = defineQuery<Step[]>("inspect");
+const retry = defineSignal<[string, number]>("retry");
+
+export function workflow<I extends z.ZodType, R>(
+  title: string, inputSchema: I, body: (run: Run, input: z.output<I>) => Promise<R>,
+) {
+  name.parse(title);
+  return {
+    title, inputSchema,
+    async execute(invocation: Invocation): Promise<R> {
+      const steps = new Map<string, Step>();
+      const requested = new Set<string>();
+      setHandler(inspect, () => [...steps.values()]);
+      setHandler(retry, (id, attempt) => {
+        const step = steps.get(id);
+        if (step?.phase === "failed" && step.attempt === attempt) requested.add(id);
+      });
+
+      async function execute<T>(
+        id: string, target: string, op: Operation, validate: (value: unknown) => T,
+      ): Promise<T> {
+        name.parse(id);
+        if (steps.has(id) || !invocation.targets.includes(target)) {
+          throw ApplicationFailure.nonRetryable(`Duplicate step or unconfigured target: ${id} on ${target}`);
+        }
+        const step: Step = { id, target, workspace: op.workspace, attempt: 1, phase: "sending" };
+        steps.set(id, step);
+        const { launch } = proxyActivities<Activities>({
+          taskQueue: queue(invocation.digest, target), startToCloseTimeout: "2 minutes",
+          retry: { maximumAttempts: 1 },
+        });
+        const { observe } = proxyActivities<Activities>({
+          taskQueue: queue(invocation.digest, target), startToCloseTimeout: "30 seconds",
+          retry: { maximumAttempts: 3 },
+        });
+        for (;;) {
+          const info = workflowInfo();
+          const request: Request = { ns: info.namespace, run: info.runId, id, target, attempt: step.attempt, operation: op };
+          try {
+            step.execution = await launch(request);
+          } catch (error) {
+            if (isCancellation(error)) throw error;
+            step.phase = "unknown";
+          }
+          let pollDelay = 1000;
+          for (;;) {
+            let observed: Observation;
+            try {
+              observed = await observe(request);
+            } catch (error) {
+              if (isCancellation(error)) throw error;
+              observed = { phase: "unknown" };
+            }
+            step.phase = observed.phase;
+            if (observed.phase === "done") {
+              step.session = observed.session;
+              try {
+                return validate(observed.result);
+              } catch (error) {
+                step.phase = "failed";
+                step.error = `Invalid output for ${id}: ${String(error).slice(0, 2000)}`;
+                break;
+              }
+            }
+            if (observed.phase === "failed") {
+              step.error = observed.error;
+              break;
+            }
+            await sleep(pollDelay);
+            pollDelay = Math.min(pollDelay * 2, 120000);
+          }
+          await condition(() => requested.has(id));
+          requested.delete(id);
+          step.attempt++;
+          step.phase = "sending";
+          delete step.error;
+          delete step.execution;
+          delete step.session;
+        }
+      }
+      const run: Run = {
+        exec(id, options) {
+          const spec = execSpec.parse({ ...options, kind: "exec" });
+          return execute(id, options.target ?? invocation.target, spec, value =>
+            z.object({ exitCode: z.number().int(), stdout: z.string(), stderr: z.string() }).parse(value));
+        },
+        agent(id, options) {
+          const spec = agentSpec.parse({
+            ...options, kind: "agent", schema: z.toJSONSchema(options.output),
+          });
+          return execute(id, options.target ?? invocation.target, spec, value => options.output.parse(value));
+        },
+      };
+      try {
+        return await body(run, inputSchema.parse(invocation.input));
+      } catch (error) {
+        if (isCancellation(error) || error instanceof ApplicationFailure) throw error;
+        throw ApplicationFailure.nonRetryable(String(error));
+      }
+    },
+  };
+}
