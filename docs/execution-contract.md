@@ -50,7 +50,7 @@ Requests to retry identify the failed step and attempt number. Repeated requests
 
 ## Control plane
 
-Submission returns Temporal Workflow and Run IDs. Inspection must expose the step ID, attempt, resolved target, observed revision, phase, result or error, and any provider execution and harness session references. Large logs and transcripts belong in retained artifacts. A local dev server started with `temporal server start-dev --db-filename <path>` can persist across process restarts. Production workers connect to a separately operated Temporal namespace. Temporal server availability and target availability are independent. A disconnected target can keep running its accepted process while scheduling or observation is paused.
+Submission returns Temporal Workflow and Run IDs. Inspection must expose the step ID, attempt, resolved target, observed revision, phase, result or error, and any provider execution and harness session references. Large logs and transcripts belong in retained artifacts. A local dev server started with `temporal server start-dev --db-filename <path>` can persist across process restarts. For the local control plane, the operator runs the CLI service on their machine and the Namespace worker connects through a loopback SSH reverse tunnel. Scheduling resumes when the machine, service and worker are available again. Workers can also connect to a separately operated Temporal namespace. Temporal server availability and target availability are independent. A disconnected target can keep running its accepted process while scheduling or observation is paused.
 
 ## Qualification
 

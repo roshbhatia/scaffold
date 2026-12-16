@@ -11,10 +11,10 @@ nix develop
 npm ci
 npm run build
 mkdir -p .scaffold
-temporal server start-dev --db-filename .scaffold/temporal.db
+temporal server start-dev --ip 127.0.0.1 --db-filename .scaffold/temporal.db
 ```
 
-Leave the development service running. In a second shell, create a target configuration. All paths are absolute and belong to the machine that runs the worker.
+Leave Temporal running on this machine. Its web UI is at `http://localhost:8233`, and its SQLite database retains workflow history across restarts. In a second shell, create a target configuration. All paths are absolute and belong to the machine that runs the worker.
 
 ```json
 {
@@ -36,7 +36,9 @@ node dist/cli.js build examples/review.ts .scaffold/review.json
 node dist/cli.js worker .scaffold/review.json --config .scaffold/local.json
 ```
 
-In another shell, save `{"repo":"example","revision":"<full commit ID>"}` to `.scaffold/input.json` and submit the run. Each attempt materializes that commit in its own checkout. Configure the selected harnesses on the target before submitting work. Claude uses the Claude Agent SDK. OpenCode discovers the target-local v2 service and its authentication, or connects to an explicit `opencodeUrl`. The optional `opencodeModel` object selects a `providerID` and model `id`. Strands uses its native model configuration and can list or read files from the selected Git revision.
+In another shell, save `{"repo":"example","revision":"<full commit ID>"}` to `.scaffold/input.json` and submit the run. Each attempt materializes that commit in its own checkout. Configure the selected harnesses on the target before submitting work. Claude uses the Claude Agent SDK. OpenCode discovers the target-local v2 service and its authentication, or connects to an explicit `opencodeUrl`. The optional `opencodeModel` object selects a `providerID` and model `id`.
+
+Strands can list or read files from the selected Git revision. Add `"strands"` to the worker’s `harnesses` and `"strandsAsk": {}` to use the target’s configured Ask provider for model calls. Set `"strandsAsk": {"provider": "opencode", "model": "opencode/mimo-v2.6-flash-free"}` to select a specific installed provider and model. Run `ask provider list` on that target to see its choices. Ask owns manifest discovery and authentication through the selected provider. Strands executes its repository tools and validates the final answer. Omitting `strandsAsk` preserves the SDK’s Bedrock default.
 
 ```sh
 node dist/cli.js run .scaffold/review.json --input .scaffold/input.json --target local
@@ -48,7 +50,15 @@ node dist/cli.js result WORKFLOW_ID --run RUN_ID
 
 Workers can run as native processes locally or on a VM, through an SSH session, or under a container or job supervisor. Each worker polls its target's Temporal queue. A target name must consistently identify the same durable state directory and repository bindings. The submitting machine and workers require access to the same Temporal address and namespace. Set `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TLS=1`, and, when applicable, `TEMPORAL_API_KEY` in the process environment. For mTLS set `TEMPORAL_TLS_CERT` and `TEMPORAL_TLS_KEY` to certificate and key files on that machine. Set `TEMPORAL_TLS_CA` when using a private CA.
 
-For an existing Linux Namespace devbox, configure the target paths, Node 22+, Git, npm, harness authentication and Temporal access on the box. Use its target name in `.scaffold/box.json`. The following command transfers the built runtime, lockfile, workflow bundle and target configuration, installs dependencies on the box, and starts a detached worker.
+For an existing Linux Namespace devbox, configure the target paths, Node 22+, Git, npm, harness authentication and Temporal access on the box. Use its target name in `.scaffold/box.json`. The deployment includes the built runtime, lockfile, workflow bundle and target configuration.
+
+With Temporal running locally, open a reverse tunnel in a separate terminal using the SSH hostname from Namespace. Port 7233 on the box must be available. Keep the tunnel open while the worker polls.
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -R 127.0.0.1:7233:127.0.0.1:7233 BOX.devbox.namespace
+```
+
+The worker can now reach the local service at its default address. Start it from the checkout.
 
 ```sh
 node dist/cli.js devbox-worker BOX .scaffold/review.json --config .scaffold/box.json --directory /absolute/devbox/deployments
