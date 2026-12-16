@@ -1,0 +1,31 @@
+test/runtime.test.mjs
+  s_58a95a8abf8598::t_538a1a41fbd29d 92-95
+test/strands.test.mjs
+  s_58a95a8abf8598::t_0f230cbf195faf 1-35
+src/ask-model.ts
+  s_58a95a8abf8598::t_db2faee7f4c3ac 28-33
+  s_58a95a8abf8598::t_f788d644ce545c 36-37,40
+  s_58a95a8abf8598::t_538a1a41fbd29d 1-27,34-35,38-39,41-50
+src/storage.ts
+  s_58a95a8abf8598::t_538a1a41fbd29d 16
+src/agents.ts
+  s_58a95a8abf8598::t_a76ad298d16a98 59,62
+  s_58a95a8abf8598::t_538a1a41fbd29d 64
+  s_58a95a8abf8598::t_db2faee7f4c3ac 81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a9c6fec59717e5be80884ab8a513bf5b19b0650a",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
