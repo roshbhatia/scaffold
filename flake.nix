@@ -36,6 +36,8 @@
             mkdir -p "$out/lib/scaffold" "$out/bin" "$out/share/scaffold"
             cp -r skills "$out/share/scaffold/"
             ln -s ${dashboard} "$out/lib/scaffold/tui"
+            # The SDK adapter and interactive forks use the worker's codex on PATH.
+            rm -rf node_modules/@openai/codex node_modules/@openai/codex-{darwin,linux,win32}-* node_modules/.bin/codex
             cp -r dist examples workflows node_modules "$out/lib/scaffold/"
             cp ${./package.json} "$out/lib/scaffold/package.json"
             cp ${./package-lock.json} "$out/lib/scaffold/package-lock.json"
