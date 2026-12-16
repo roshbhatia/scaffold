@@ -1,0 +1,30 @@
+skills/scaffold-author/SKILL.md
+  s_58a95a8abf8598::t_6d73d39c8151d9 14-15
+skills/scaffold-operate/SKILL.md
+  s_58a95a8abf8598::t_6d73d39c8151d9 20-21
+examples/orc-handoff/README.md
+  s_58a95a8abf8598::t_6d73d39c8151d9 1-53
+README.md
+  s_58a95a8abf8598::t_6d73d39c8151d9 26-27
+  s_58a95a8abf8598::t_51bf23824f2fe2 17,31,38
+  s_58a95a8abf8598::t_b53a19e992a505 32-37
+  s_58a95a8abf8598::t_263be855bc40f2 39
+examples/README.md
+  s_58a95a8abf8598::t_6d73d39c8151d9 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d9af1449eac309eb522a93b4643421c57d64b9e",
+  "prompts": {},
+  "sessions": {
+    "s_58a95a8abf8598": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28039-1ab6-7880-bdd0-4286aa3cea2f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Roshan Bhatia <rshnbhatia@gmail.com>"
+    }
+  }
+}
