@@ -30,4 +30,4 @@ jobs:
       - name: Read package metadata with Strands
         env:
           CI_RUNNER: ${{ inputs.runner }}
-        run: nix develop --command bash .github/scripts/linux-provider.sh
+        run: bash .github/scripts/linux-provider.sh
