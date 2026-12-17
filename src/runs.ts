@@ -1,25 +1,30 @@
 import { z } from "zod";
 import type { Client, WorkflowHandle } from "@temporalio/client";
-import { agentRef, harness, name, queue, receipt, workspace } from "./protocol.js";
+import { agentRef, harness, name, queue, receipt, repositoryList, workspace, type Workspace } from "./protocol.js";
 import type { loadBundle } from "./bundle.js";
 
 const stepSchema = z.object({
   guidance: z.array(receipt).optional(),
   kind: z.enum(["exec", "agent"]).optional(), harness: harness.optional(),
-  id: name, attempt: z.number().int().positive(), target: name, workspace: workspace.optional(),
+  id: name, attempt: z.number().int().positive(), target: name, workspace: workspace.optional(), workspaces: repositoryList.optional(),
   phase: z.enum(["sending", "running", "unknown", "failed", "done"]),
   exitCode: z.number().int().optional(), agentRef: agentRef.optional(), execution: z.string().optional(), session: z.string().optional(), error: z.string().optional(),
 }).passthrough();
 export type RunStep = z.infer<typeof stepSchema>;
 export const statuses = ["RUNNING", "COMPLETED", "FAILED", "CANCELLED", "TERMINATED", "TIMED_OUT", "CONTINUED_AS_NEW", "PAUSED"] as const;
 
-export async function startRun(client: Client, bundle: Awaited<ReturnType<typeof loadBundle>>, input: unknown, target: string, targets: string[], workflowId: string) {
-  z.fromJSONSchema(bundle.schema).parse(input);
+export async function startRun(client: Client, bundle: Awaited<ReturnType<typeof loadBundle>>, input: unknown, target: string, targets: string[], workflowId: string, repositories: Workspace[] = []) {
+  const schema = z.fromJSONSchema(bundle.schema);
+  if (input === undefined) {
+    const pin = repositories.length === 1 ? repositories[0] : repositories.find(ref => ref.repo === "example");
+    input = pin && schema.safeParse(pin).success ? pin : {};
+  }
+  schema.parse(input);
   name.parse(target);
   const handle = await client.workflow.start("execute", {
     workflowId, workflowIdReusePolicy: "REJECT_DUPLICATE", taskQueue: queue(bundle.digest, target),
-    args: [{ input, target, targets: [target, ...targets.map(t => name.parse(t))], digest: bundle.digest }],
-    memo: { "codemode.inspect": 1, "scaffold.title": bundle.title },
+    args: [{ input, repositories, target, targets: [target, ...targets.map(t => name.parse(t))], digest: bundle.digest }],
+    memo: { "codemode.inspect": 1, "scaffold.title": bundle.title, "scaffold.repositories": repositories },
   });
   return { workflowId, runId: handle.firstExecutionRunId, digest: bundle.digest };
 }
@@ -50,7 +55,13 @@ export async function inspectRun(handle: WorkflowHandle) {
       .map(([, value]) => z.object({ index: z.number(), step: stepSchema }).parse(value))
       .sort((a, b) => a.index - b.index).map(record => record.step)
     : z.array(stepSchema).parse(await handle.query("inspect"));
-  return { workflowId: description.workflowId, runId: description.runId, title: String(memo["scaffold.title"] ?? description.workflowId), status: description.status.name, steps };
+  const repositories = z.array(workspace).parse(memo["scaffold.repositories"] ?? []);
+  for (const step of steps) {
+    for (const ref of step.workspace ? [step.workspace] : step.workspaces ?? []) {
+      if (!repositories.some(pin => pin.repo === ref.repo && pin.revision === ref.revision)) repositories.push(ref);
+    }
+  }
+  return { workflowId: description.workflowId, runId: description.runId, title: String(memo["scaffold.title"] ?? description.workflowId), status: description.status.name, repositories, steps };
 }
 
 export async function guideStep(handle: WorkflowHandle, step: RunStep, text: string) {

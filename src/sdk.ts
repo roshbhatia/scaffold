@@ -10,7 +10,7 @@ import {
 
 export { z };
 export type { ExecResult, Harness, Workspace };
-type Placement = { workspace: Workspace; target?: string };
+type Placement = { workspace?: Workspace; workspaces?: Workspace[]; target?: string };
 interface AgentOptions<S extends z.ZodType> extends Placement {
   harness: Harness;
   prompt: string;
@@ -18,14 +18,13 @@ interface AgentOptions<S extends z.ZodType> extends Placement {
   skill?: string;
   output: S;
 }
-interface Command {
+interface Command extends Placement {
   agentRef?: string;
   argv: string[];
-  target?: string;
-  workspace?: Workspace;
   inWorktree?: boolean;
 }
 export interface Run {
+  readonly repositories: Workspace[];
   exec(id: string, options: Command): Promise<ExecResult>;
   json<S extends z.ZodType>(id: string, options: Command & { output: S; field?: string }): Promise<z.output<S>>;
   agent<S extends z.ZodType>(id: string, options: AgentOptions<S>): Promise<z.output<S>>;
@@ -67,7 +66,7 @@ export function workflow<I extends z.ZodType, R>(
         if (steps.has(id) || !invocation.targets.includes(target)) {
           throw ApplicationFailure.nonRetryable(`Duplicate step or unconfigured target: ${id} on ${target}`);
         }
-        const step: Step = { id, target, workspace: op.workspace, attempt: 1, phase: "sending", kind: op.kind };
+        const step: Step = { id, target, workspace: op.workspace, workspaces: op.workspaces, attempt: 1, phase: "sending", kind: op.kind };
         if (op.kind === "agent") step.harness = op.harness;
         else if (op.agentRef) step.agentRef = op.agentRef;
         const index = steps.size;
@@ -144,6 +143,7 @@ export function workflow<I extends z.ZodType, R>(
         }
       }
       const run: Run = {
+        repositories: invocation.repositories ?? [],
         exec(id, options) {
           const spec = execSpec.parse({ ...options, kind: "exec" });
           return execute(id, options.target ?? invocation.target, spec, (value, step) => {

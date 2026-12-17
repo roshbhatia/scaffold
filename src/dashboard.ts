@@ -45,7 +45,7 @@ export async function dashboard(client: Client, configPath?: string, workflowId?
     const completed = steps.filter(s => s.phase === "done").length;
     send({ view: "steps", title: review ? review.branch : state.title, status: state.status, branchReview: Boolean(review),
       outcome: report?.outcome, issues: report?.issues.join("\n"),
-      subtitle: review ? comparison(review) : state.workflowId, completed, total: steps.length, notice,
+      subtitle: review ? comparison(review) : [state.workflowId, ...state.repositories.map(r => r.repo + "@" + r.revision.slice(0, 8))].join("  ·  "), completed, total: steps.length, notice,
       options: steps.map(s => ({ value: s.id, name: s.id, kind: s.kind, phase: s.phase, agentRef: s.agentRef,
         canGuide: s.kind === "agent" && s.phase === "running" && s.harness !== "codex", description:
         [verdicts.get(s.id) ?? s.phase, s.harness ?? s.kind, s.exitCode !== undefined ? "exit " + s.exitCode : undefined, "attempt " + s.attempt, s.agentRef, s.error, s.guidance?.at(-1)?.status].filter(Boolean).join("  ·  ") })) });

@@ -5,19 +5,27 @@ export const workspace = z.object({
   repo: name,
   revision: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
 });
+export const repositoryList = z.array(workspace).refine(
+  refs => new Set(refs.map(ref => ref.repo.toLowerCase())).size === refs.length,
+  "Repository aliases must be unique, including on case-insensitive filesystems.",
+);
+const placement = { workspace: workspace.optional(), workspaces: repositoryList.optional() };
+function singlePlacement(op: { workspace?: Workspace; workspaces?: Workspace[] }) {
+  return op.workspace === undefined || op.workspaces === undefined;
+}
 export type Workspace = z.infer<typeof workspace>;
 export const harness = z.enum(["claude", "codex", "opencode", "strands"]);
 export type Harness = z.infer<typeof harness>;
 export const agentRef = z.string().min(1);
 export const execSpec = z.object({
-  kind: z.literal("exec"), workspace: workspace.optional(), inWorktree: z.boolean().optional(), argv: z.array(z.string()).min(1),
+  kind: z.literal("exec"), ...placement, inWorktree: z.boolean().optional(), argv: z.array(z.string()).min(1),
   agentRef: agentRef.optional(),
   json: z.object({ field: z.string().min(1).optional() }).optional(),
-}).refine(op => !op.inWorktree || op.workspace, "inWorktree requires a bound workspace");
+}).refine(singlePlacement, "Use workspace or workspaces.").refine(op => !op.inWorktree || op.workspace, "inWorktree requires a bound workspace");
 export const agentSpec = z.object({
-  kind: z.literal("agent"), workspace, harness, prompt: z.string().min(1),
+  kind: z.literal("agent"), ...placement, harness, prompt: z.string().min(1),
   input: z.json().optional(), skill: name.optional(), schema: z.record(z.string(), z.unknown()),
-});
+}).refine(singlePlacement, "Use workspace or workspaces.");
 export const operation = z.discriminatedUnion("kind", [execSpec, agentSpec]);
 export type Operation = z.infer<typeof operation>;
 export interface ExecResult {
@@ -36,6 +44,7 @@ export interface Step {
   attempt: number;
   target: string;
   workspace?: Workspace;
+  workspaces?: Workspace[];
   phase: Phase;
   execution?: string;
   session?: string;
@@ -65,6 +74,7 @@ export interface Activities {
   observe(request: Request): Promise<Observation>;
 }
 export interface Invocation {
+  repositories?: Workspace[];
   input: unknown;
   target: string;
   targets: string[];

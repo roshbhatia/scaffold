@@ -14,7 +14,7 @@ import { z } from "zod";
 import { prepare, loadBundle } from "./bundle.js";
 import { startDevboxWorker } from "./devbox.js";
 import { connectionOptions } from "./connection.js";
-import { attemptDirectory, connect, createWorker, startDetached, startLocal } from "./local.js";
+import { attemptDirectory, connect, createWorker, pinRepositories, repositoryBindings, startDetached, startLocal } from "./local.js";
 import { guideStep, inspectRun, listRuns, startRun } from "./runs.js";
 import { reviewCommand } from "./review.js";
 import { dashboard } from "./dashboard.js";
@@ -26,7 +26,7 @@ const opts = {
   help: { type: "boolean", short: "h" },
   directory: { type: "string" }, config: { type: "string" }, input: { type: "string" }, target: { type: "string" },
   base: { type: "string" }, agent: { type: "boolean" }, last: { type: "boolean" }, again: { type: "boolean" },
-  detach: { type: "boolean" }, repo: { type: "string" }, provider: { type: "string" }, model: { type: "string" },
+  detach: { type: "boolean" }, repo: { type: "string", multiple: true }, "no-repo": { type: "boolean" }, provider: { type: "string" }, model: { type: "string" },
   status: { type: "string" }, limit: { type: "string" }, json: { type: "boolean" },
   targets: { type: "string" }, id: { type: "string" }, run: { type: "string" },
 } as const;
@@ -45,7 +45,7 @@ async function main(values = options) {
       "scaffold                          Browse durable workflow runs",
       "scaffold tui [ID] [--run RUN_ID]  Open a run by ID, or use --last for the branch review",
       "scaffold review [--base REF] [--agent --provider NAME] [--last|--again] [--detach] [--json]",
-      "scaffold start [EXAMPLE|WORKFLOW.ts] [--repo PATH] [--input FILE|-] [--config FILE] [--detach]",
+      "scaffold start [EXAMPLE|WORKFLOW.ts] [--repo [NAME=]PATH ... | --no-repo] [--input FILE|-] [--config FILE] [--detach]",
       "scaffold list [--status RUNNING] [--limit N] [--json]",
       "scaffold tui [--config FILE]      Browse runs and act on a step",
       "scaffold talk ID STEP [--config FILE] [--run RUN_ID]",
@@ -58,7 +58,7 @@ async function main(values = options) {
       "scaffold build WORKFLOW.ts BUNDLE.json",
       "scaffold worker BUNDLE.json --config TARGET.json",
       "scaffold devbox-worker BOX BUNDLE.json --config TARGET.json --directory REMOTE_DIR",
-      "scaffold run BUNDLE.json --input INPUT.json --target NAME [--targets NAME,NAME] [--id ID]",
+      "scaffold run BUNDLE.json [--input INPUT.json] [--repo [NAME=]PATH ...] --target NAME [--targets NAME,NAME] [--id ID]",
       "scaffold inspect|result WORKFLOW_ID [--run RUN_ID]",
       "scaffold retry WORKFLOW_ID STEP ATTEMPT [--run RUN_ID]",
       "scaffold history WORKFLOW_ID HISTORY.json [--run RUN_ID]",
@@ -80,7 +80,9 @@ async function main(values = options) {
   if (action === "start") Runtime.install({ logger: new DefaultLogger("WARN") });
   if (action === "start" && values.detach) {
     const args = [file ?? "check-commit"];
-    for (const option of ["repo", "provider", "model", "config", "input", "targets"] as const) {
+    for (const repo of values.repo ?? []) args.push("--repo", repo);
+    if (values["no-repo"]) args.push("--no-repo");
+    for (const option of ["provider", "model", "config", "input", "targets"] as const) {
       if (values[option] !== undefined) args.push("--" + option, values[option]);
     }
     return print(await startDetached(args));
@@ -112,7 +114,10 @@ async function main(values = options) {
   const connection = await connect(["start", "tui", "review"].includes(action));
   try {
     const client = new Client({ connection, namespace });
-    if (action === "review") return await reviewCommand(client, values);
+    if (action === "review") {
+      if ((values.repo?.length ?? 0) > 1 || values["no-repo"]) throw Error("Branch reviews require one repository.");
+      return await reviewCommand(client, { ...values, repo: values.repo?.[0] });
+    }
     if (action === "tui") return await dashboard(client, values.config, file, values.run, values.last);
     if (action === "start") return print(await startLocal(client, file ?? "check-commit", values));
     if (action === "list") {
@@ -123,8 +128,10 @@ async function main(values = options) {
     }
     if (action === "run") {
       const bundle = await loadBundle(file);
-      const input = JSON.parse(await readFile(needed(values.input, "--input"), "utf8"));
-      return print(await startRun(client, bundle, input, needed(values.target, "--target"), values.targets?.split(",") ?? [], values.id ?? randomUUID()));
+      if (values["no-repo"] && values.repo?.length) throw Error("Choose --repo or --no-repo.");
+      const repositories = await pinRepositories(await repositoryBindings(values.repo ?? []));
+      const input = values.input ? JSON.parse(await readFile(values.input, "utf8")) : undefined;
+      return print(await startRun(client, bundle, input, needed(values.target, "--target"), values.targets?.split(",") ?? [], values.id ?? randomUUID(), repositories));
     }
     const handle = client.workflow.getHandle(file, values.run);
     if (action === "inspect") return print(await inspectRun(handle));

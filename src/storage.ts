@@ -8,7 +8,7 @@ const absolute = z.string().refine(isAbsolute, "Expected an absolute target-loca
 const configSchema = z.object({
   target: name,
   state: absolute,
-  repositories: z.record(name, absolute),
+  repositories: z.record(name, absolute).default({}),
   harnesses: z.array(harness).default([]),
   skills: z.record(name, absolute).default({}),
   opencodeModel: z.object({ providerID: z.string().min(1), id: z.string().min(1) }).optional(),

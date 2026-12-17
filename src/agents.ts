@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 import { readFile } from "node:fs/promises";
 import type { MessageData } from "@strands-agents/sdk";
 import { z } from "zod";
-import type { agentSpec } from "./protocol.js";
+import type { agentSpec, Workspace } from "./protocol.js";
 import { openCode, observeSession } from "./opencode.js";
 import type { Config } from "./storage.js";
 
@@ -19,7 +20,7 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
   if (op.harness === "codex") {
     const { Codex } = await import("@openai/codex-sdk");
     const thread = new Codex({ codexPathOverride: "codex" }).startThread({
-      workingDirectory: cwd, sandboxMode: "read-only", approvalPolicy: "never", threadSource: "scaffold",
+      workingDirectory: cwd, skipGitRepoCheck: !op.workspace, sandboxMode: "read-only", approvalPolicy: "never", threadSource: "scaffold",
     });
     const { events } = await thread.runStreamed(prompt, { outputSchema: schema, signal });
     let answer: string | undefined;
@@ -99,15 +100,18 @@ export async function invoke(op: z.infer<typeof agentSpec>, config: Config, cwd:
       await delay(1000, undefined, { signal }).catch(error => { throw new UnknownSubmission(String(error)); });
     }
   }
-  return strandsTurn(config, cwd, signal, prompt, schema, [], onMessages, guidance);
+  return strandsTurn(config, cwd, signal, prompt, schema, [], onMessages, guidance, op.workspace ? undefined : op.workspaces ?? []);
 }
 
 export async function strandsTurn(config: Config, cwd: string, signal: AbortSignal, prompt: string,
-  schema: Record<string, unknown>, messages: MessageData[], onMessages?: (messages: MessageData[]) => Promise<void>, guidance?: () => Promise<string>) {
+  schema: Record<string, unknown>, messages: MessageData[], onMessages?: (messages: MessageData[]) => Promise<void>, guidance?: () => Promise<string>, workspaces?: Workspace[]) {
   const { Agent, tool, InterventionHandler, InterventionActions } = await import("@strands-agents/sdk");
   const { AskModel } = await import("./ask-model.js");
   const git = promisify(execFile);
-  const options = { cwd, signal, maxBuffer: 256 * 1024 };
+  const selector = workspaces?.length ? { repo: z.enum(workspaces.map(ref => ref.repo)) } : {};
+  const options = (repo: unknown) => ({
+    cwd: selector.repo ? join(cwd, selector.repo.parse(repo)) : cwd, signal, maxBuffer: 256 * 1024,
+  });
   const model = config.strandsAsk && new AskModel(config.strandsAsk.provider, { modelId: config.strandsAsk.model });
   const agent = new Agent({
     model, messages, printer: false,
@@ -119,22 +123,22 @@ export async function strandsTurn(config: Config, cwd: string, signal: AbortSign
       }
     }()] : [],
     structuredOutputSchema: z.fromJSONSchema(schema),
-    tools: [
+    tools: workspaces?.length === 0 ? [] : [
       tool({
         name: "git_diff", description: "Show changes from a base commit to HEAD. Set namesOnly to list changed files, or path to inspect one file.",
-        inputSchema: z.object({ base: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/), namesOnly: z.boolean().optional(), path: z.string().optional() }),
-        callback: async ({ base, namesOnly, path }) => (await git("git", ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv",
-          ...(namesOnly ? ["--name-status"] : []), base, "HEAD", "--", ...(path ? [path] : [])], options)).stdout,
+        inputSchema: z.object({ ...selector, base: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/), namesOnly: z.boolean().optional(), path: z.string().optional() }),
+        callback: async ({ repo, base, namesOnly, path }) => (await git("git", ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv",
+          ...(namesOnly ? ["--name-status"] : []), base, "HEAD", "--", ...(path ? [path] : [])], options(repo))).stdout,
       }),
       tool({
         name: "list_files", description: "List paths in the reviewed Git commit.",
-        inputSchema: z.object({}), callback: async () =>
-          (await git("git", ["ls-tree", "-r", "--name-only", "HEAD"], options)).stdout,
+        inputSchema: z.object(selector), callback: async ({ repo }) =>
+          (await git("git", ["ls-tree", "-r", "--name-only", "HEAD"], options(repo))).stdout,
       }),
       tool({
         name: "read_file", description: "Read a tracked path from the reviewed Git commit.",
-        inputSchema: z.object({ path: z.string().min(1) }), callback: async ({ path }) =>
-          (await git("git", ["cat-file", "blob", "HEAD:" + path], options)).stdout,
+        inputSchema: z.object({ ...selector, path: z.string().min(1) }), callback: async ({ repo, path }) =>
+          (await git("git", ["cat-file", "blob", "HEAD:" + path], options(repo))).stdout,
       }),
     ],
   });

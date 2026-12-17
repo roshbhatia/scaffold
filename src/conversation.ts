@@ -46,7 +46,7 @@ export async function talk(workflowId: string, step: RunStep, configPath?: strin
         if (line.trim()) {
           const reply = await strandsTurn(config, cwd, AbortSignal.timeout(config.timeoutMs), line, {
             type: "object", properties: { value: { type: "string" } }, required: ["value"], additionalProperties: false,
-          }, messages, async updated => { await save(chat, updated); messages = updated; });
+          }, messages, async updated => { await save(chat, updated); messages = updated; }, undefined, op.workspace ? undefined : op.workspaces ?? []);
           console.log(reply.result);
         }
         if (process.stdin.isTTY) input.prompt();

@@ -27,7 +27,9 @@ export function activities(config: Config): Activities {
       // Observers can report uncertainty without launching a replacement.
       try {
         const op = operation.parse(request.operation);
-        if (op.workspace && !Object.hasOwn(config.repositories, op.workspace.repo)) throw Error("Unknown repository: " + op.workspace.repo);
+        for (const ref of op.workspace ? [op.workspace] : op.workspaces ?? []) {
+          if (!Object.hasOwn(config.repositories, ref.repo)) throw Error("Unknown repository: " + ref.repo);
+        }
         if (op.kind === "agent") {
           if (!config.harnesses.includes(op.harness)) throw Error("Harness unavailable: " + op.harness);
           if (op.skill && !Object.hasOwn(config.skills, op.skill)) throw Error("Skill unavailable: " + op.skill);

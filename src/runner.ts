@@ -1,6 +1,6 @@
 import { spawn, execFile } from "node:child_process";
 import { mkdir, open, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
 import { invoke, UnknownSubmission } from "./agents.js";
 import { pickUpGuidance } from "./guidance.js";
@@ -17,17 +17,21 @@ async function main() {
   const inWorktree = op.kind === "exec" && op.inWorktree;
   let cwd = join(dir, "workspace");
   await save(join(dir, "process.json"), { pid: process.pid });
-  if (op.workspace) {
-    const repo = config.repositories[op.workspace.repo];
-    if (inWorktree) cwd = repo;
-    else {
-      await run("git", ["clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", repo, cwd], { signal });
-      await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", op.workspace.revision], { cwd, signal });
-    }
-    const { stdout } = await run("git", ["rev-parse", "HEAD"], { cwd, signal });
-    if (stdout.trim() !== op.workspace.revision) throw Error("Checkout revision mismatch");
-  } else {
+  if (!op.workspace) {
     await mkdir(cwd, { mode: 0o700 });
+    // A private step directory can itself be nested inside the operator's Git checkout.
+    process.env.GIT_CEILING_DIRECTORIES = [dir, process.env.GIT_CEILING_DIRECTORIES].filter(Boolean).join(delimiter);
+  }
+  for (const ref of op.workspace ? [op.workspace] : op.workspaces ?? []) {
+    const repo = config.repositories[ref.repo];
+    if (inWorktree) cwd = repo;
+    const checkout = op.workspaces ? join(cwd, ref.repo) : cwd;
+    if (!inWorktree) {
+      await run("git", ["clone", "--quiet", "--no-checkout", "--no-hardlinks", "--", repo, checkout], { signal });
+      await run("git", ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", ref.revision], { cwd: checkout, signal });
+    }
+    const { stdout } = await run("git", ["rev-parse", "HEAD"], { cwd: checkout, signal });
+    if (stdout.trim() !== ref.revision) throw Error("Checkout revision mismatch for " + ref.repo);
   }
   if (op.kind === "agent") {
     process.chdir(cwd);

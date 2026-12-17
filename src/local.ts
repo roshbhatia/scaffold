@@ -2,7 +2,7 @@ import { execFile, fork, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, open, readFile, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -12,7 +12,7 @@ import { NativeConnection, Worker } from "@temporalio/worker";
 import { activities } from "./activities.js";
 import { prepare, loadBundle } from "./bundle.js";
 import { connectionOptions } from "./connection.js";
-import { queue } from "./protocol.js";
+import { name, queue, repositoryList } from "./protocol.js";
 import { startRun } from "./runs.js";
 import { hasCode, loadConfig, save } from "./storage.js";
 
@@ -54,10 +54,39 @@ export async function createWorker(bundle: Awaited<ReturnType<typeof loadBundle>
     taskQueue: queue(bundle.digest, config.target), workflowBundle: { code: bundle.code }, activities: activities(config) });
 }
 
+export async function repositoryBindings(specs: string[], discoverCurrent = false): Promise<Record<string, string>> {
+  if (!specs.length) {
+    if (!discoverCurrent) return {};
+    const root = await git("git", ["rev-parse", "--show-toplevel"], { env: { ...process.env, LC_ALL: "C" } }).catch(error => {
+      if (String(error.stderr).includes("not a git repository")) return undefined;
+      throw error;
+    });
+    return root ? { example: root.stdout.replace(/\n$/, "") } : {};
+  }
+  const bindings: [string, string][] = [];
+  for (const spec of specs) {
+    const named = /^([a-zA-Z0-9][a-zA-Z0-9_.-]*)=(.*)$/s.exec(spec);
+    const path = named ? named[2] : spec;
+    if (!path) throw Error("Supply a checkout path for --repo.");
+    const root = (await git("git", ["-C", resolve(path), "rev-parse", "--show-toplevel"])).stdout.replace(/\n$/, "");
+    const alias = name.parse(named?.[1] ?? (specs.length === 1 ? "example" : basename(root)));
+    if (bindings.some(([existing]) => existing.toLowerCase() === alias.toLowerCase())) throw Error("Duplicate repository alias: " + alias);
+    bindings.push([alias, root]);
+  }
+  return Object.fromEntries(bindings);
+}
+
+export async function pinRepositories(bindings: Record<string, string>) {
+  return repositoryList.parse(await Promise.all(Object.entries(bindings).map(async ([repo, path]) => ({
+    repo, revision: (await git("git", ["-C", path, "rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim(),
+  }))));
+}
+
 export async function startLocal(client: Client, source: string, options: {
-  config?: string; input?: string; repo?: string; provider?: string; model?: string; targets?: string;
+  config?: string; input?: string; repo?: string[]; "no-repo"?: boolean; provider?: string; model?: string; targets?: string;
 }) {
-  if (options.config && (options.repo || options.provider || options.model)) throw Error("Set repository bindings and model selection in --config.");
+  if (options.repo?.length && options["no-repo"]) throw Error("Choose --repo or --no-repo.");
+  if (options.config && (options.repo?.length || options["no-repo"] || options.provider || options.model)) throw Error("Set repository bindings and model selection in --config.");
   let path = examples.includes(source) ? join(root, "examples", source, "workflow.ts") : resolve(source);
   if ((await stat(path)).isDirectory()) path = join(path, "workflow.ts");
   const workflowId = randomUUID();
@@ -65,23 +94,14 @@ export async function startLocal(client: Client, source: string, options: {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const configPath = resolve(options.config ?? join(dir, "worker.json"));
   if (!options.config) {
-    const repo = await git("git", ["-C", resolve(options.repo ?? "."), "rev-parse", "--show-toplevel"])
-      .then(result => result.stdout.trim(), error => {
-        if (options.repo || !options.input) throw error;
-        return undefined;
-      });
-    await save(configPath, { target: "local-" + workflowId.slice(0, 8), state: join(dir, "state"), repositories: repo ? { example: repo } : {},
+    const repositories = await repositoryBindings(options.repo ?? [], !options["no-repo"]);
+    await save(configPath, { target: "local-" + workflowId.slice(0, 8), state: join(dir, "state"), repositories,
       harnesses: ["strands", "codex"], strandsAsk: { provider: options.provider, model: options.model } });
   }
   const config = await loadConfig(configPath);
   if (options.config) await save(join(dir, "worker.json"), config);
-  let input: unknown;
-  if (options.input) input = JSON.parse(await readFile(options.input, "utf8"));
-  else {
-    if (!config.repositories.example) throw Error("Supply --input FILE or configure a repository named example.");
-    const revision = (await git("git", ["-C", config.repositories.example, "rev-parse", "HEAD"])).stdout.trim();
-    input = { repo: "example", revision };
-  }
+  const repositories = await pinRepositories(config.repositories);
+  const input = options.input ? JSON.parse(await readFile(options.input, "utf8")) : undefined;
   const bundlePath = join(dir, "bundle.json");
   await prepare(path, bundlePath);
   const bundle = await loadBundle(bundlePath);
@@ -89,7 +109,7 @@ export async function startLocal(client: Client, source: string, options: {
   try {
     const worker = await createWorker(bundle, config, native);
     return await worker.runUntil(async () => {
-      const run = await startRun(client, bundle, input, config.target, options.targets?.split(",") ?? [], workflowId);
+      const run = await startRun(client, bundle, input, config.target, options.targets?.split(",") ?? [], workflowId, repositories);
       process.send?.(run);
       console.error(`${bundle.title}  ${run.workflowId}\nWorker configuration: ${configPath}\nOpen scaffold tui ${run.workflowId} to follow the run.`);
       return client.workflow.getHandle(run.workflowId, run.runId).result();

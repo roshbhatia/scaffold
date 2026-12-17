@@ -24,7 +24,7 @@ test("Strands uses the selected Ask provider and passes its Git tool result back
   process.env.PATH = dir + ":" + previousPath;
   t.after(() => { process.env.PATH = previousPath; });
   const { result } = await invoke({
-    kind: "agent", harness: "strands", prompt: "Read package.json.", schema: { type: "string" },
+    kind: "agent", workspace: { repo: "fixture", revision: "a".repeat(40) }, harness: "strands", prompt: "Read package.json.", schema: { type: "string" },
   }, { skills: {}, strandsAsk: { provider: "fixture", model: "fixture-model" } }, process.cwd(), AbortSignal.timeout(15000));
   assert.equal(JSON.parse(result).name, "scaffold");
   const args = (await readFile(calls, "utf8")).trim().split("\n").map(line => JSON.parse(line));
@@ -53,7 +53,7 @@ test("a running Strands attempt picks up guidance on its next model call", async
   let calls = 0;
   let saved;
   const reply = await invoke({
-    kind: "agent", harness: "strands", prompt: "List the files.", schema: { type: "string" },
+    kind: "agent", workspace: { repo: "fixture", revision: "a".repeat(40) }, harness: "strands", prompt: "List the files.", schema: { type: "string" },
   }, { skills: {}, strandsAsk: { provider: "fixture" } }, process.cwd(), AbortSignal.timeout(15000),
   undefined, async messages => { saved = messages; }, async () => {
     if (++calls === 2) {

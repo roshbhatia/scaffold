@@ -13,6 +13,17 @@ scaffold tui WORKFLOW_ID          # open one run
 
 Pipe JSON into `--input -` to submit from another command. This also works with `--detach`. See [Check a package tag](examples/package-tag/) for a two-step program that reads a version from JSON and passes it to Git. Browse the [examples](examples/) for more runnable workflows.
 
+### Choose repositories
+
+A run can have zero or more repositories. `scaffold start` uses the current Git checkout when available. Use `--no-repo` for a repository-free run even inside a checkout. Repeat `--repo` to bind multiple checkouts and pin each HEAD when the run starts.
+
+```sh
+scaffold start ./workflow.ts --no-repo
+scaffold start ./workflow.ts --repo api=../api --repo client=../client
+```
+
+Workflow code can read `run.repositories` alongside its own input. A step can take one pin as `workspace`, or a list as `workspaces` to put each checkout under its alias. With neither option the step starts in an empty directory. [Cross-repository example](examples/cross-repo-review/)
+
 ### Review a branch
 
 ```sh
